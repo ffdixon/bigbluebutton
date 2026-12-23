@@ -344,6 +344,15 @@ Permission: Restricted to Presenter
 ### Relationships:
 - `presentation: Object` [Type pres_presentation](#type-pres_presentation)
 
+## Type: pres_page_links
+Permission: Restricted to presenters and moderators
+### Fields:
+- `isCurrentPage`
+- `linksJson`
+- `num`
+- `pageId`
+- `presentationId`
+
 ## Type: pres_page_speakerNotes
 Permission: Restricted to presenters and moderators
 ### Fields:

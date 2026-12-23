@@ -20,6 +20,7 @@ public class TarGzManager {
     private static final List<String> allowedDirs = Collections.unmodifiableList(
             Arrays.asList("thumbnails", "textfiles", "svgs", "pngs", PageArtifacts.Type.PDF.directory)
     );
+    // Links are left out too: every upload extracts them again, so they follow the setting of today.
     // Speaker notes are saved by the office conversion, which always runs before the cache is checked, and
     // only when extraction is on for that upload. The cache never carries them, so an entry cached with notes
     // cannot bring them back where extraction is off, nor replace the notes of the current conversion.

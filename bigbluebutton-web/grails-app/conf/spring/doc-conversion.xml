@@ -140,6 +140,10 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="execTimeout" value="${textFileCreationExecTimeout}"/>
     </bean>
 
+    <bean id="pageLinksExtractor" class="org.bigbluebutton.presentation.imp.PageLinksExtractor">
+        <property name="enabled" value="${extractPresentationLinks:false}"/>
+    </bean>
+
     <bean id="svgImageCreator" class="org.bigbluebutton.presentation.imp.SvgImageCreatorImp">
     	<property name="slidesGenerationProgressNotifier" ref="slidesGenerationProgressNotifier"/>
         <property name="imageTagThreshold" value="${imageTagThreshold}"/>
@@ -177,6 +181,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="svgImageCreator" ref="svgImageCreator"/>
         <property name="pageExtractor" ref="pageExtractor"/>
         <property name="bigPdfSize" value="${bigPdfSize}"/>
+        <property name="pageLinksExtractor" ref="pageLinksExtractor"/>
         <property name="maxBigPdfPageSize" value="${maxBigPdfPageSize}"/>
         <property name="slidesGenerationProgressNotifier" ref="slidesGenerationProgressNotifier"/>
         <property name="generatePngs" value="${generatePngs}"/>

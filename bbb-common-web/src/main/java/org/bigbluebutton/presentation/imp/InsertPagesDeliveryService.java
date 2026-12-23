@@ -226,7 +226,7 @@ public class InsertPagesDeliveryService {
                 for (PageArtifacts.Type type : PageArtifacts.Type.values()) {
                     File source = type.file(uploadDir, pageId);
                     if (!source.isFile()) {
-                        if (type == PageArtifacts.Type.PNG) continue;
+                        if (type == PageArtifacts.Type.PNG || type == PageArtifacts.Type.LINKS) continue;
                         throw new IOException("Missing " + type.directory + " file of page " + pageId);
                     }
                     File target = type.file(targetDir, pageId);
@@ -246,7 +246,7 @@ public class InsertPagesDeliveryService {
                 // pres_page.content is text, which cannot hold U+0000.
                 PresentationPageConvertedVO clean = page.copy(page.id(), page.num(), page.urls(),
                         page.content().replace("\u0000", ""), page.current(), page.width(), page.height(), page.pageToken(),
-                        page.speakerNotes(), page.speakerNotesJson(), page.slideTitle());
+                        page.speakerNotes(), page.speakerNotesJson(), page.slideTitle(), page.linksJson());
                 messages.add(MsgBuilder.buildPresentationInsertPagesPageSysMsg(meetingId, userId, pres.getPodId(),
                         pres.getId(), clean));
             }

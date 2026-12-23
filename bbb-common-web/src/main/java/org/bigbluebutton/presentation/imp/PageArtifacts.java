@@ -22,7 +22,10 @@ public final class PageArtifacts {
         TEXT("textfiles", "slide-", ".txt", true),
         // The page extracted from the uploaded PDF (downscaled when big); only for pages that come
         // from a PDF or an office document, and never served by URL.
-        PDF("pages", "page-", ".pdf", false);
+        PDF("pages", "page-", ".pdf", false),
+        // The web addresses of the page's links; only for a page of a PDF that has some, with
+        // extractPresentationLinks. Never served by URL: they can hold quiz answers.
+        LINKS("links", "slide-", ".json", false);
 
         public final String directory;
         public final String prefix;

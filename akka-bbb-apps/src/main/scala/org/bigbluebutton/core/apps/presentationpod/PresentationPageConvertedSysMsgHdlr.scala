@@ -60,6 +60,7 @@ trait PresentationPageConvertedSysMsgHdlr {
       speakerNotes = Option(msg.body.page.speakerNotes).getOrElse(""),
       speakerNotesJson = Option(msg.body.page.speakerNotesJson).getOrElse(""),
       slideTitle = Option(msg.body.page.slideTitle).getOrElse(""),
+      linksJson = Option(msg.body.page.linksJson).getOrElse(""),
       current = msg.body.page.current,
       width = msg.body.page.width,
       height = msg.body.page.height,

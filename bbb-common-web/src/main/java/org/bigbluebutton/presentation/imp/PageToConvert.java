@@ -21,6 +21,7 @@ public class PageToConvert {
   private SvgImageCreator svgImageCreator;
   private ThumbnailCreator thumbnailCreator;
   private PngCreator pngCreator;
+  private PageLinksExtractor pageLinksExtractor;
   private SlidesGenerationProgressNotifier notifier;
   private File pageFile;
   private String messageErrorInConversion;
@@ -53,6 +54,10 @@ public class PageToConvert {
     return pageFile;
   }
 
+  public void setPageLinksExtractor(PageLinksExtractor pageLinksExtractor) {
+    this.pageLinksExtractor = pageLinksExtractor;
+  }
+
   public int getPageNumber() {
     return page;
   }
@@ -80,6 +85,8 @@ public class PageToConvert {
     createThumbnails(pres, page, pageFile, useBlanks);
 
     createTextFiles(pres, page, useBlanks);
+
+    if (pageLinksExtractor != null) pageLinksExtractor.createLinksFile(pres, page);
 
     // only create SVG images if the configuration requires it
     if (svgImagesRequired) {
