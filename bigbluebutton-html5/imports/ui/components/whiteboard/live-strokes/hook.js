@@ -32,8 +32,9 @@ const useLiveStrokes = (editor, pageId) => {
 
   // A subscription's data goes through onData and not through state, which would keep only the
   // last of several messages that arrive before a render.
+  // It starts with the strokes being drawn at the moment, so there must be a place for them.
   useSubscription(LIVE_STROKE_STREAM, {
-    skip: !enabled,
+    skip: !enabled || !editor || !pageId,
     fetchPolicy: 'no-cache',
     ignoreResults: true,
     onData: ({ data: { data } }) => {
