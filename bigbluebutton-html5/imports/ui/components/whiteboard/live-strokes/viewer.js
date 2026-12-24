@@ -7,6 +7,9 @@ const LOST_AFTER = 6000;
 const UNSAVED_AFTER = 10000;
 const CHECK_INTERVAL = 1000;
 
+// A page is "<presentation id>/<number>" on the server and "page:<number>" in tldraw.
+const toTldrawPage = (pageId) => `page:${pageId.split('/').pop()}`;
+
 /**
  * Shows the strokes others are drawing, until the saved stroke replaces them. Previews are
  * put in the store as remote changes, so they are neither sent nor part of the undo history.
@@ -115,7 +118,7 @@ class LiveStrokeViewer {
   drop(id, rev) {
     const stroke = this.strokes.get(id);
     this.finish(id, rev);
-    if (!stroke) return;
+    if (!stroke?.preview.rev) return; // nothing was shown
     const { before } = stroke;
     this.change((store) => {
       if (before) store.put([this.toRecord(before)]);
@@ -136,7 +139,7 @@ class LiveStrokeViewer {
     this.changed.clear();
     ids.forEach((id) => {
       const { preview, userId } = this.strokes.get(id);
-      const record = preview.toRecord(id, this.pageId, { createdBy: userId });
+      const record = preview.toRecord(id, toTldrawPage(this.pageId), { createdBy: userId });
       const isDrawn = this.change((store) => {
         const current = store.get(id);
         const canReplace = !current || current.type === record.type;

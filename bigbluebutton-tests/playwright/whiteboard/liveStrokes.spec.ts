@@ -1,0 +1,235 @@
+import { expect, type Page as PlaywrightPage } from '@playwright/test';
+
+import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
+import { elements as e } from '../core/elements';
+import { Page } from '../core/page';
+import { test } from '../core/setup/fixtures';
+import { MultiUsers } from '../user/multiusers';
+import { getTldrawEditor } from './util';
+
+// public.whiteboard.liveStrokes: others see a stroke while it is being drawn. The meetings ask
+// for the setting they need; on a server that does not allow that, the tests for the setting it
+// does not have are skipped.
+
+type Stroke = { id: string; isPreview: boolean; segments: { type: string; points: unknown[] }[] };
+
+async function strokesOn(page: PlaywrightPage): Promise<Stroke[]> {
+  const editor = await getTldrawEditor(page);
+  try {
+    return await editor.evaluate((value) =>
+      (
+        value.getCurrentPageShapes() as unknown as {
+          id: string;
+          type: string;
+          meta: { isPreview?: boolean };
+          props: { segments: Stroke['segments'] };
+        }[]
+      )
+        .filter(({ type }) => type === 'draw' || type === 'highlight')
+        .map(({ id, meta, props }) => ({ id, isPreview: Boolean(meta.isPreview), segments: props.segments }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    );
+  } finally {
+    await editor.dispose();
+  }
+}
+
+const countPoints = (strokes: Stroke[]) =>
+  strokes.flatMap(({ segments }) => segments).reduce((count, { points }) => count + points.length, 0);
+
+const pointsOn = async (testPage: Page) => countPoints(await strokesOn(testPage.page));
+
+const settings = (enabled: boolean) => ({ public: { whiteboard: { liveStrokes: { enabled } } } });
+
+test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
+  let users: MultiUsers;
+
+  async function start(
+    { browser, context, page }: { browser: never; context: never; page: PlaywrightPage },
+    testInfo: never,
+    enabled = true,
+  ) {
+    users = new MultiUsers(browser, context);
+    await users.initModPage(page, { testInfo, clientSettingsOverrides: settings(enabled) });
+    const isEnabled = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            meetingClientSettings: { public: { whiteboard: { liveStrokes?: { enabled: boolean } } } };
+          }
+        ).meetingClientSettings.public.whiteboard.liveStrokes?.enabled ?? false,
+    );
+    test.skip(isEnabled !== enabled, `needs a server that allows liveStrokes.enabled: ${enabled}`);
+    await users.initUserPage(context, { testInfo });
+    await users.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await users.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await users.modPage.waitAndClick(e.wbPencilShape);
+  }
+
+  // Leaves the pen down. `row` separates the strokes of a test.
+  async function drawWithoutLifting(testPage: Page, points = 60, row = 0.3) {
+    const box = await testPage.getElementBoundingBox(e.whiteboard);
+    if (!box) throw new Error('whiteboard bounding box not available');
+    const { mouse } = testPage.page;
+    const at = (i: number) =>
+      [box.x + box.width * (0.25 + (0.4 * i) / points), box.y + box.height * row + 25 * Math.sin(i / 6)] as const;
+    await mouse.move(...at(0));
+    await mouse.down();
+    for (let i = 1; i <= points; i += 1) {
+      await mouse.move(...at(i));
+      await testPage.page.waitForTimeout(8);
+    }
+  }
+
+  async function expectSavedEverywhere(author: Page, others: Page[]) {
+    const expected = await strokesOn(author.page);
+    for (const other of others) {
+      await expect
+        .poll(() => strokesOn(other.page), {
+          message: `${other.username} should have the points of ${author.username}`,
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        })
+        .toEqual(expected);
+    }
+    expect(expected.some(({ isPreview }) => isPreview)).toBe(false);
+    return expected;
+  }
+
+  test('Viewer and late joiner see a stroke before the pen is lifted', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage);
+    await expect.poll(() => pointsOn(userPage), { message: 'should show most of the stroke' }).toBeGreaterThan(50);
+    expect((await strokesOn(userPage.page))[0].isPreview).toBe(true);
+
+    await users.initUserPage2(context);
+    await users.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await expect
+      .poll(() => pointsOn(users.userPage2), {
+        message: 'should show what was drawn before joining',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeGreaterThan(50);
+
+    await modPage.page.mouse.up();
+    const strokes = await expectSavedEverywhere(modPage, [userPage, users.userPage2]);
+    expect(strokes).toHaveLength(1);
+  });
+
+  test('Viewer sees a stroke only when it is finished if the setting is off', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never, false);
+    await drawWithoutLifting(users.modPage);
+    await users.modPage.page.waitForTimeout(1500);
+    expect(await strokesOn(users.userPage.page)).toHaveLength(0);
+    await users.modPage.page.mouse.up();
+    expect(await expectSavedEverywhere(users.modPage, [users.userPage])).toHaveLength(1);
+  });
+
+  test('A long stroke, which tldraw splits, is the same for everyone', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    await drawWithoutLifting(users.modPage, 1100);
+    await expect.poll(() => pointsOn(users.userPage)).toBeGreaterThan(1050);
+    await expect
+      .poll(async () => (await strokesOn(users.userPage.page)).filter(({ isPreview }) => !isPreview).length, {
+        message: 'should have saved the full parts already',
+      })
+      .toBeGreaterThan(0);
+    await users.modPage.page.mouse.up();
+    expect((await expectSavedEverywhere(users.modPage, [users.userPage])).length).toBeGreaterThan(1);
+  });
+
+  test('A stroke extended with shift-click is the same for everyone', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage, 20);
+    await modPage.page.mouse.up();
+    await expectSavedEverywhere(modPage, [userPage]);
+
+    const box = await modPage.getElementBoundingBox(e.whiteboard);
+    if (!box) throw new Error('whiteboard bounding box not available');
+    await modPage.page.keyboard.down('Shift');
+    await modPage.page.mouse.move(box.x + 0.4 * box.width, box.y + 0.6 * box.height);
+    await modPage.page.mouse.down();
+    await modPage.page.mouse.move(box.x + 0.5 * box.width, box.y + 0.7 * box.height, { steps: 8 });
+    await expect
+      .poll(async () => (await strokesOn(userPage.page))[0].segments.length, {
+        message: 'should show the extension while it is being drawn',
+      })
+      .toBeGreaterThan(1);
+    await modPage.page.mouse.up();
+    await modPage.page.keyboard.up('Shift');
+    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(1);
+  });
+
+  test('A cancelled stroke disappears', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage, 30);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(20);
+    // what a second finger or the undo key does to the stroke
+    const editor = await getTldrawEditor(modPage.page);
+    await editor.evaluate((value) => (value as unknown as { bail: () => void }).bail());
+    await editor.dispose();
+    await expect.poll(() => strokesOn(userPage.page), { timeout: 3000 }).toEqual([]);
+    await modPage.page.mouse.up();
+  });
+
+  test('Previews go away when the slide changes', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage, 30);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(20);
+    // without lifting the pen
+    await modPage.page.locator(e.nextSlide).dispatchEvent('click');
+    await expect.poll(() => strokesOn(userPage.page), { timeout: ELEMENT_WAIT_LONGER_TIME }).toEqual([]);
+    await modPage.page.mouse.up();
+    await expect.poll(() => strokesOn(userPage.page)).toEqual(await strokesOn(modPage.page));
+  });
+
+  test('A stroke is dropped when its author loses access while drawing', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await modPage.waitAndClick(e.multiUsersWhiteboardOn);
+    await userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
+    await userPage.waitAndClick(e.wbPencilShape);
+    await drawWithoutLifting(userPage, 30);
+    await expect.poll(() => pointsOn(modPage)).toBeGreaterThan(20);
+    await modPage.waitAndClick(e.multiUsersWhiteboardOff);
+    await expect
+      .poll(() => strokesOn(modPage.page), {
+        message: 'should remove the preview of a stroke that can no longer be saved',
+        timeout: 15000,
+      })
+      .toEqual([]);
+    await userPage.page.mouse.up();
+    await modPage.page.waitForTimeout(1000);
+    expect(await strokesOn(modPage.page)).toEqual([]);
+  });
+
+  test('Others cannot select or erase a stroke being drawn', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never);
+    const { modPage, userPage } = users;
+    await modPage.waitAndClick(e.multiUsersWhiteboardOn);
+    await userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
+    await drawWithoutLifting(modPage, 60);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(50);
+    await userPage.waitAndClick(e.wbEraser);
+    const box = await userPage.getElementBoundingBox(e.whiteboard);
+    if (!box) throw new Error('whiteboard bounding box not available');
+    await userPage.page.mouse.move(box.x + 0.45 * box.width, box.y + 0.1 * box.height);
+    await userPage.page.mouse.down();
+    await userPage.page.mouse.move(box.x + 0.45 * box.width, box.y + 0.5 * box.height, { steps: 20 });
+    await userPage.page.mouse.up();
+    expect(await strokesOn(userPage.page)).toHaveLength(1);
+    await modPage.page.mouse.up();
+    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(1);
+  });
+});

@@ -49,7 +49,7 @@ class StrokePreview {
   toRecord(id, pageId, meta) {
     const { props, type, ...position } = this.shape;
     return {
-      parentId: `page:${pageId}`,
+      parentId: pageId,
       ...position,
       id,
       type,
