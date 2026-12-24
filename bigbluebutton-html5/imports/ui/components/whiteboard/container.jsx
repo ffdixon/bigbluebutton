@@ -53,6 +53,7 @@ import MediaService from '/imports/ui/components/media/service';
 import { debounce } from '/imports/utils/debounce';
 import useLockContext from '/imports/ui/components/lock-viewers/hooks/useLockContext';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
+import useLiveStrokes from './live-strokes/hook';
 
 const RECONNECT_SYNC_DELAY_MS = 750;
 const VISIBILITY_REFETCH_DELAY_MS = 500;
@@ -218,6 +219,9 @@ const WhiteboardContainer = (props) => {
 
   const presentationId = currentPresentationPage?.presentationId;
 
+  const liveStrokes = useLiveStrokes(editor, curPageId);
+  const liveStrokesRef = useRef(liveStrokes);
+
   const { data: whiteboardWritersData } = useDeduplicatedSubscription(
     CURRENT_PAGE_WRITERS_SUBSCRIPTION,
     {
@@ -342,6 +346,8 @@ const WhiteboardContainer = (props) => {
 
         localShapes.forEach((shape) => {
           if (shape.id.startsWith('shape:BG-')) return;
+          // The server cannot know a stroke that is still being drawn.
+          if (shape.meta?.isPreview || liveStrokesRef.current?.sender.isDrawing(shape.id)) return;
           const serverAnn = serverMap.get(shape.id);
           if (!serverAnn) {
             if (canResyncRef.current) {
@@ -599,6 +605,7 @@ const WhiteboardContainer = (props) => {
           persistShapeWrapper,
           isMultiUserActive,
           shapes,
+          liveStrokes,
           removedShapes,
           bgShape,
           assets,

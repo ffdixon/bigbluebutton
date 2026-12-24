@@ -1333,6 +1333,11 @@ public:
     # true  - the wheel scrolls (pans) the slide; hold Ctrl/Cmd while scrolling to zoom
     # false - the wheel zooms directly (behavior of BBB 3.0 and earlier)
     wheelZoomRequiresCtrl: true
+    # Shows strokes to the other participants while they are being drawn, not only once finished
+    liveStrokes:
+      enabled: false
+      # milliseconds between two updates of a stroke
+      interval: 150
     lockToolbarTools: false
     annotations:
       status:

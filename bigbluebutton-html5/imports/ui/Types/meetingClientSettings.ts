@@ -827,6 +827,11 @@ export interface Label {
   bot: boolean
 }
 
+export interface LiveStrokes {
+  enabled: boolean
+  interval: number
+}
+
 export interface Whiteboard {
   annotationsQueueProcessInterval: number
   cursorInterval: number
@@ -837,6 +842,7 @@ export interface Whiteboard {
   maxHistoryStackSize: number
   slideSwapDecodeTimeoutMs: number
   wheelZoomRequiresCtrl: boolean
+  liveStrokes: LiveStrokes
   lockToolbarTools: boolean
   annotations: Annotations
   allowInfiniteWhiteboard: boolean

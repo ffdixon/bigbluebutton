@@ -989,6 +989,10 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       maxHistoryStackSize: 400,
       slideSwapDecodeTimeoutMs: 250,
       wheelZoomRequiresCtrl: true,
+      liveStrokes: {
+        enabled: false,
+        interval: 150,
+      },
       lockToolbarTools: false,
       allowInfiniteWhiteboard: false,
       allowInfiniteWhiteboardInBreakouts: false,
