@@ -94,10 +94,17 @@ export class TextMeasure {
           }
           while (current.w > max && [...current.text].length > 1) {
             const characters = [...current.text];
-            let fit = characters.length - 1;
-            const head = () => token(characters.slice(0, fit).join(''));
-            while (fit > 1 && head().w > max) fit--;
-            lines.push([head()]);
+            const head = (size) => token(characters.slice(0, size).join(''));
+            // The most characters that fit, but at least one. Searched by
+            // halves: a long link would take seconds one by one.
+            let fit = 1;
+            let tooMany = characters.length;
+            while (tooMany - fit > 1) {
+              const middle = Math.floor((fit + tooMany) / 2);
+              if (head(middle).w > max) tooMany = middle;
+              else fit = middle;
+            }
+            lines.push([head(fit)]);
             current = token(characters.slice(fit).join(''));
           }
         }
