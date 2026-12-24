@@ -216,6 +216,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
 - `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 - `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
+- `public.whiteboard.liveStrokes` (default `enabled: false`, `interval: 150`) - shows pencil and highlighter strokes to the other participants while they are being drawn, instead of only once the pen is lifted. `interval` is the time in milliseconds between two updates of a stroke: a longer one uses less bandwidth and shows the ink later. Recordings are not affected.
 
 ### Override file location changes
 
