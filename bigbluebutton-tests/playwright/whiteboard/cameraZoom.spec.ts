@@ -6,7 +6,7 @@ import { type ClientSettingsOverrides, type Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import { uploadSinglePresentation } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
-import { getTldrawCamera, getTldrawEditor, type TldrawCamera } from './util';
+import { getPageIdByNum, getTldrawCamera, getTldrawEditor, type TldrawCamera } from './util';
 
 // What earlier camera and zoom fixes established, apart from what slidePosition.ts,
 // touchPinchZoom.ts, whiteboardResize.ts and slideChangeBlank.ts cover.
@@ -277,13 +277,13 @@ test.describe.parallel('Camera and zoom', { tag: '@ci' }, () => {
     await users.modPage.waitAndClick(e.nextSlide);
     await expect
       .poll(async () => (await getTldrawCamera(page))?.pageId, { timeout: ELEMENT_WAIT_LONGER_TIME })
-      .toBe('page:2');
+      .toBe(`page:${await getPageIdByNum(page, 2)}`);
     expect(percent(await settledCamera(page, 'slide 2')), 'slide 2 should open at 100%').toBeCloseTo(100, 0);
     await users.modPage.waitAndClick(e.prevSlide);
     await expect
       .poll(async () => getTldrawCamera(page), { timeout: ELEMENT_WAIT_LONGER_TIME })
       .toMatchObject({
-        pageId: 'page:1',
+        pageId: `page:${await getPageIdByNum(page, 1)}`,
         x: expect.closeTo(zoomed.x, 0),
         y: expect.closeTo(zoomed.y, 0),
         z: expect.closeTo(zoomed.z, 3),

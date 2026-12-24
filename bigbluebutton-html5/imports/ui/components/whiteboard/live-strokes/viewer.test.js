@@ -5,7 +5,7 @@ import LiveStrokeViewer from './viewer';
 
 vi.mock('/imports/startup/client/logger', () => ({ default: { warn: vi.fn() } }));
 
-const PAGE = 'presentation-id/3';
+const PAGE = '3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e';
 const segment = (...points) => ({ type: 'free', points });
 const shape = {
   type: 'draw', x: 1, y: 2, rotation: 0, index: 'a1', opacity: 1, props: { color: 'red', size: 'm' },
@@ -33,7 +33,7 @@ describe('LiveStrokeViewer', () => {
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(callback, 16));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
-    records = new Map([['page:3', { id: 'page:3' }], ['shape:frame', { id: 'shape:frame', type: 'frame' }]]);
+    records = new Map([[`page:${PAGE}`, { id: `page:${PAGE}` }], ['shape:frame', { id: 'shape:frame', type: 'frame' }]]);
     const store = {
       get: (id) => records.get(id),
       has: (id) => records.has(id),
@@ -53,16 +53,16 @@ describe('LiveStrokeViewer', () => {
     receive(first());
     receive(more());
     expect(records.get('shape:a')).toMatchObject({
-      parentId: 'page:3', isLocked: true, meta: { isPreview: true, createdBy: 'w_a' },
+      parentId: `page:${PAGE}`, isLocked: true, meta: { isPreview: true, createdBy: 'w_a' },
     });
     expect(pointsOf('shape:a')).toBe(2);
   });
 
   it('ignores other pages, and forgets its previews when the page changes', () => {
-    receive(first(), { pageId: 'presentation-id/4' });
+    receive(first(), { pageId: '8a7b6c5d-4e3f-4a1b-8c9d-0e1f2a3b4c5d' });
     expect(records.has('shape:a')).toBe(false);
     receive(first());
-    viewer.setPage('presentation-id/4');
+    viewer.setPage('8a7b6c5d-4e3f-4a1b-8c9d-0e1f2a3b4c5d');
     expect(records.has('shape:a')).toBe(false);
   });
 
@@ -118,7 +118,7 @@ describe('LiveStrokeViewer', () => {
     receive({ ...first(), shape: invalid });
     receive({ ...first('shape:b'), shape: { ...shape, parentId: 'shape:gone' } });
     receive(first('shape:frame'));
-    expect([...records.keys()]).toEqual(['page:3', 'shape:frame']);
+    expect([...records.keys()]).toEqual([`page:${PAGE}`, 'shape:frame']);
     expect(records.get('shape:frame').type).toBe('frame');
     receive({ ...first('shape:c'), shape: { ...shape, parentId: 'shape:frame' } });
     expect(records.get('shape:c').parentId).toBe('shape:frame');

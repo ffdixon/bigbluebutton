@@ -12,24 +12,25 @@ class TestTldrawShapeMerge < Minitest::Test
   ROOT = File.expand_path('../../../..', __dir__)
   SCRIPT = File.read("#{ROOT}/record-and-playback/presentation/scripts/publish/presentation.rb")
   %w[
-    determine_presentation determine_slide_number clean_arrow_end_or_start_props
+    determine_presentation determine_slide_key clean_arrow_end_or_start_props
     remove_tldraw_shape_key merge_tldraw_shape_data events_parse_tldraw_shape
   ].each { |name| class_eval(SCRIPT[/^def #{name}\b.*?^end$/m]) }
 
   def setup
-    @version_atleast_0_9_0 = true
+    @version_atleast_0_9_0 = @version_atleast_4_1_0 = true
     @svg_shape_id = @svg_shape_unique_id = 1
   end
 
-  def replay(*updates)
+  # The page as events name it since 4.1; before, it was <pageNumber>0</pageNumber>, with the key '1'.
+  def replay(*updates, page: '<whiteboardId>page-id</whiteboardId>', key: 'page-id')
     shapes = {}
     updates.each_with_index do |update, time|
-      event = Nokogiri::XML('<event><presentation>p</presentation><pageNumber>0</pageNumber>' \
+      event = Nokogiri::XML("<event><presentation>p</presentation>#{page}" \
                             '<userId>u</userId><shapeId>shape:x</shapeId><shapeData/></event>').root
       event.at_xpath('shapeData').content = JSON.generate(update)
-      events_parse_tldraw_shape(shapes, event, 'p', 0, time)
+      events_parse_tldraw_shape(shapes, event, 'p', 'other', time)
     end
-    shapes['p'][0].map { |shape| shape[:shape_data] }
+    shapes['p'][key].map { |shape| shape[:shape_data] }
   end
 
   # Written by bigbluebutton-html5 (shapeDiff.test.js), shared with WhiteboardModelSpec.scala.
@@ -48,5 +49,12 @@ class TestTldrawShapeMerge < Minitest::Test
   def test_recordings_without_removed_keys_replay_as_before
     shapes = replay({ 'type' => 'geo', 'props' => { 'a' => 1, 'b' => [1, 2] } }, { 'props' => { 'b' => [3] } })
     assert_equal({ 'type' => 'geo', 'props' => { 'a' => 1, 'b' => [3] } }, shapes.last)
+  end
+
+  def test_recordings_from_before_page_ids
+    @version_atleast_4_1_0 = false
+    shapes = replay({ 'type' => 'geo', 'props' => { 'a' => 1 } }, { 'props' => { 'b' => 2 } },
+                    page: '<pageNumber>0</pageNumber>', key: '1')
+    assert_equal({ 'type' => 'geo', 'props' => { 'a' => 1, 'b' => 2 } }, shapes.last)
   end
 end

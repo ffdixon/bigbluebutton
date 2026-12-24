@@ -23,7 +23,7 @@ const ROLES = {
 
 const initialState = ({ role = ROLES.VIEWER, remembered = {} } = {}) => ({
   role,
-  key: null, // of the page: presentation and page number
+  key: null, // of the page: presentation and page id
   slide: { w: 0, h: 0 },
   isInfinite: false,
   view: null, // what the server has: x, y, w, h
