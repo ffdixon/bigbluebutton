@@ -8,9 +8,10 @@ import { RECONNECTION_TIME, routeGraphqlSockets } from '../reconnection/util';
 import { MultiUsers } from '../user/multiusers';
 import { getTldrawEditor } from './util';
 
-// public.whiteboard.liveStrokes: others see a stroke while it is being drawn. The meetings ask
-// for the setting they need; on a server that does not allow that, the tests for the setting it
-// does not have are skipped.
+// public.whiteboard.liveStrokes: others see a stroke while it is being drawn. The setting is
+// off by default; the tests for the value the server does not have are skipped.
+
+type Settings = { public: { whiteboard: { liveStrokes?: { enabled: boolean } } } };
 
 type Stroke = { id: string; isPreview: boolean; segments: { type: string; points: unknown[] }[] };
 
@@ -40,8 +41,6 @@ const countPoints = (strokes: Stroke[]) =>
 
 const pointsOn = async (testPage: Page) => countPoints(await strokesOn(testPage.page));
 
-const settings = (enabled: boolean) => ({ public: { whiteboard: { liveStrokes: { enabled } } } });
-
 test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
   let users: MultiUsers;
 
@@ -51,16 +50,14 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     enabled = true,
   ) {
     users = new MultiUsers(browser, context);
-    await users.initModPage(page, { testInfo, clientSettingsOverrides: settings(enabled) });
+    // akka-apps applies the setting too, so patching it in the browser is not enough
+    await users.initModPage(page, { testInfo });
     const isEnabled = await page.evaluate(
       () =>
-        (
-          window as unknown as {
-            meetingClientSettings: { public: { whiteboard: { liveStrokes?: { enabled: boolean } } } };
-          }
-        ).meetingClientSettings.public.whiteboard.liveStrokes?.enabled ?? false,
+        (window as unknown as { meetingClientSettings: Settings }).meetingClientSettings.public.whiteboard.liveStrokes
+          ?.enabled ?? false,
     );
-    test.skip(isEnabled !== enabled, `needs a server that allows liveStrokes.enabled: ${enabled}`);
+    test.skip(isEnabled !== enabled, `needs a server with public.whiteboard.liveStrokes.enabled: ${enabled}`);
     await users.initUserPage(context, { testInfo });
     await users.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await users.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
