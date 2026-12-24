@@ -34,13 +34,13 @@
   },
   "dependencies": {
     "@playwright/test": "^1.56.0",
+    "@swc/core": "^1.13.5",
     "axios": "^1.20.0",
     "chalk": "^4.1.2",
     "dotenv": "^16.4.5",
     "playwright": "^1.56.0",
     "sha.js": "^2.4.12",
-    "xml2js": "^0.6.2",
-    "@swc/core": "^1.13.5"
+    "xml2js": "^0.6.2"
   },
   "devDependencies": {
     "@types/node": "^24.5.2",
@@ -48,6 +48,7 @@
     "@types/xml2js": "^0.4.14",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
+    "axe-core": "^4.10.0",
     "eslint": "^8.57.1",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-config-prettier": "^10.1.8",
