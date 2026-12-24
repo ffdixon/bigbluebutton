@@ -216,7 +216,7 @@ test.describe.parallel('Annotation sync', { tag: '@ci' }, () => {
     // The connection is open already, so its frames are read through the client's own socket.
     await modPage.page.exposeFunction('recordSentFrame', (frame: string) => sent.push(frame));
     await modPage.page.evaluate(() => {
-      const send = WebSocket.prototype.send;
+      const { send } = WebSocket.prototype;
       WebSocket.prototype.send = function record(data) {
         if (String(data).includes('presAnnotationSubmit')) {
           (window as unknown as { recordSentFrame: (frame: string) => void }).recordSentFrame(String(data));
