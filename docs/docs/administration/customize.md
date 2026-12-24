@@ -1997,6 +1997,32 @@ With `local` and `auto`:
 
 Only the transcribed text is sent to BigBlueButton, as with the default setting.
 
+##### Translating live captions
+
+The browser of the speaker can translate their live captions, so that each participant reads them in the language they choose. It is off by default:
+
+```
+public:
+  app:
+    audioCaptions:
+      enabled: true
+      translation:
+        enabled: true
+        languages:
+          - en-US
+          - es-ES
+          - fr-FR
+```
+
+Once somebody has transcription on, these languages are listed with the ones being spoken in the menu next to the closed captions button. A speaker's browser translates only to the languages somebody chose.
+
+- The speaker needs a browser with the [Translator API](https://developer.mozilla.org/en-US/docs/Web/API/Translator): Chrome 138 or later, or a recent Edge, on desktop. The other participants can use any browser. What a speaker's browser cannot translate is shown as it was spoken, after the name of its language, for example "[inglés] Good morning" to those who chose Spanish.
+- The translation is done on the speaker's device: the text is not sent to a translation service. Where the speech is transcribed does not change (see above).
+- The browser downloads a language model the first time a language is used, and only when the speaker clicks or presses a key in the meeting, one language each time. What is said until then is shown as it was spoken, in the same way.
+- Only finished phrases are translated, so the translation comes after the original caption.
+- When BigBlueButton is embedded in an iframe of another site, the iframe needs `translator` in its `allow` attribute.
+- It works with the `webspeech` provider only. For gladia.io, see the options of the transcription service.
+
 #### Configuration of gladia.io
 
 To use gladia.io for automatic speech-to-text transcriptions, you first need to obtain an API key from [gladia.io](https://www.gladia.io).  You can sign up for free credentials to test the integration. _Note: The "Free Trial" plan only allows up to 1 concurrent session_

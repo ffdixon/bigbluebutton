@@ -2451,6 +2451,14 @@ CREATE OR REPLACE VIEW "v_caption_activeLocales" AS
 select distinct "meetingId", "locale", "createdBy", "captionType"
 from "caption_locale";
 
+--The caption languages the participants chose, for the clients that translate the captions. It tells
+--only the languages, not who chose them: viewers can read it when the users list is hidden from them
+CREATE OR REPLACE VIEW "v_caption_requestedLocales" AS
+select distinct "meetingId", "captionLocale" as "locale"
+from "user"
+where "currentlyInMeeting" is true
+and "captionLocale" <> '';
+
 create index "idx_caption_typed_activeLocales" on "caption"("meetingId","locale","userId") where "captionType" = 'TYPED';
 
 ------------------------------------

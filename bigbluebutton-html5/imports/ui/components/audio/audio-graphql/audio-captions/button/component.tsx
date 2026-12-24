@@ -20,6 +20,7 @@ import { ActiveCaptionsResponse, GET_ACTIVE_CAPTIONS } from './queries';
 import AudioCaptionsService from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { TRANSCRIPTION_LOCALE } from '/imports/ui/components/audio/audio-graphql/audio-captions/transcriptionLocale';
+import { withTranslationLocales } from '/imports/ui/components/audio/audio-graphql/audio-captions/translation/service';
 
 const messages: { [key: string]: { id: string; description?: string } } = {
   start: {
@@ -325,7 +326,9 @@ const AudioCaptionsButtonContainer: React.FC = () => {
   if (!currentMeetingData) return null;
   if (!activeCaptionsData) return null;
 
-  const availableVoices = activeCaptionsData.caption_activeLocales.map((caption) => caption.locale);
+  const availableVoices = withTranslationLocales(
+    activeCaptionsData.caption_activeLocales.map((caption) => caption.locale),
+  );
   const currentCaptionLocale = currentUser.captionLocale || '';
   const isSupported = availableVoices.length > 0;
 

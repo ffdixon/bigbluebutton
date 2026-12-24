@@ -104,7 +104,10 @@ export async function shimSpeechRecognition(
 // has a voice for it (getSpeechVoices() in audio-captions/service.ts). Headless Chromium on Linux
 // has no voices at all, so it would show "Your browser doesn't support speech recognition" instead
 // of the select. Call before initModPage(), while the page is still blank.
-export async function shimSpeechSynthesisVoices(page: PlaywrightPage, langs: string[]): Promise<void> {
+export async function shimSpeechSynthesisVoices(
+  page: Pick<PlaywrightPage, 'addInitScript'>,
+  langs: string[],
+): Promise<void> {
   await page.addInitScript((voiceLangs: string[]) => {
     const voices = voiceLangs.map((lang) => ({
       lang,
