@@ -12,6 +12,8 @@ import { NetworkTestResult, overallVerdict } from './verdict';
 // its credentials crawled gets twice that request's time on top.
 const REACH_TIMEOUT = 10000;
 const REACH_TIMEOUT_MAX = 40000;
+// Past this, a relay that did not answer does not prove a firewall.
+const SLOW_FETCH = 3000;
 // Added once the relay has answered, for the rest of the connection.
 const CONNECT_EXTRA_TIMEOUT = 15000;
 const FETCH_TIMEOUT = 20000;
@@ -57,12 +59,13 @@ const fetchTurnServers = async (): Promise<RTCIceServer[]> => {
 
 const runNetworkTest = async (
   turnServers: RTCIceServer[],
-  reachTimeout: number,
+  fetchDuration: number,
   signal: AbortSignal,
   onStep: (step: NetworkTestStep) => void,
 ): Promise<NetworkTestResult> => {
   const udpServers = turnServers.filter(isUdp);
   const tcpServers = turnServers.filter((server) => !isUdp(server));
+  const reachTimeout = Math.min(REACH_TIMEOUT + 2 * fetchDuration, REACH_TIMEOUT_MAX);
   const errors: Record<string, string> = {};
   const reached = { udp: false, tcp: false };
 
@@ -96,7 +99,7 @@ const runNetworkTest = async (
   const loop = udpLoop ?? await tcpOpening;
 
   const result: NetworkTestResult = {
-    path: 'blocked',
+    path: fetchDuration < SLOW_FETCH ? 'blocked' : 'unknown',
     udpOffered: udpServers.length > 0,
     quality: null,
     bandwidthMbps: null,
@@ -163,7 +166,7 @@ const useNetworkTest = (): NetworkTest => {
       }
       const result = await runNetworkTest(
         turnServers,
-        Math.min(REACH_TIMEOUT + 2 * fetchDuration, REACH_TIMEOUT_MAX),
+        fetchDuration,
         controller.signal,
         (step) => update({ status: 'running', step }),
       );
