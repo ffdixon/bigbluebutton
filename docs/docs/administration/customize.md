@@ -1492,6 +1492,16 @@ sudo bbb-conf --restart
 ```
 
 
+#### Enable quizzes embedded in slide links
+
+A PDF slide can carry a quiz in the address of an ordinary `https://` link. When link extraction is enabled, bbb-web reads the link addresses of each PDF page and Quick Poll offers the embedded quiz instead of the one it finds in the slide's text. Slides without a valid embedded quiz behave as before. Extraction is disabled by default. To enable it, add the following to `/etc/bigbluebutton/bbb-web.properties` and restart BigBlueButton:
+
+```properties
+extractPresentationLinks=true
+```
+
+The addresses are available only to the current presenter and moderators, through the GraphQL type `pres_page_links`. They are encoded, not encrypted: anyone who can download the PDF can read the quiz and its answers. `tools/slide-quiz` in the source code has a test tool that embeds a quiz in a PDF.
+
 #### Change the limit of 300 annotations per page
 
 There is a cap for how many annotations can be added to a single whiteboard (slide). The default value is 300. The reason for this cap is that a large number of annotations was often the result of a student playing with the multi-user whiteboard, and it had a negative effect on other participants in the session, specifically on devices with limited CPU. In almost all cases this cap is sufficient for the normal run of classes; in very rare instances normal use of the whiteboard hits it.

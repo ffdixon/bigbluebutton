@@ -30,7 +30,15 @@ const QuickPollButtonPlaceholder = styled.div`
   pointer-events: none;
 `;
 
+const QuestionLabel = styled.span`
+  max-width: min(22rem, 70vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
 export default {
   QuickPollButton,
   QuickPollButtonPlaceholder,
+  QuestionLabel,
 };

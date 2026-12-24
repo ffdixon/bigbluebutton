@@ -139,6 +139,10 @@ object MsgBuilder {
         SpeakerNotesJsonReader.readValidJson(notesDir.resolve(s"slide-$num.json")).getOrElse(""),
         readPageTextFile(notesDir.resolve(s"slide-$num.title.txt").toString))
     } else ("", "", "")
+    // Unlike the speaker notes, the links are named by page id: they follow a page into another presentation
+    val linksJson = SpeakerNotesJsonReader.readValidJson(
+      PageArtifacts.Type.LINKS.file(new File(presDir), pageId).toPath
+    ).getOrElse("")
 
     PresentationPageConvertedVO(
       id = pageId,
@@ -148,6 +152,7 @@ object MsgBuilder {
       speakerNotes = speakerNotes,
       speakerNotesJson = speakerNotesJson,
       slideTitle = slideTitle,
+      linksJson = linksJson,
       current = num == 1,
       width = width,
       height = height,

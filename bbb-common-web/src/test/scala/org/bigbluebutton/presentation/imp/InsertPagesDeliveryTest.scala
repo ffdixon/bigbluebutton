@@ -79,7 +79,7 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
   private def svg(w: Int, h: Int) = s"""<svg xmlns="http://www.w3.org/2000/svg" width="$w" height="$h"></svg>"""
 
   // The upload: its file, and the artifacts of each page in its directory.
-  private def registerUpload(pages: Int, withPng: Boolean = true, withPdf: Boolean = true,
+  private def registerUpload(pages: Int, withPng: Boolean = true, withPdf: Boolean = true, withLinks: Boolean = false,
                              text: Int => String = i => s"text of page $i"): UploadedPresentation = {
     uploadDir.mkdirs()
     val file = new File(uploadDir, s"$uploadId.pdf")
@@ -94,6 +94,7 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
       write(PageArtifacts.Type.TEXT.file(uploadDir, id), text(i + 1))
       if (withPng) write(PageArtifacts.Type.PNG.file(uploadDir, id), s"png $id")
       if (withPdf) write(PageArtifacts.Type.PDF.file(uploadDir, id), s"pdf $id")
+      if (withLinks) write(PageArtifacts.Type.LINKS.file(uploadDir, id), s"""["https://a.example/$id"]""")
     }
     pres
   }
@@ -110,8 +111,9 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
 
   private def deliver(pres: UploadedPresentation) = service.outcomeFor(completed(pres)).asScala.toList
 
-  private def artifacts(id: String, withPng: Boolean = true): Set[String] =
+  private def artifacts(id: String, withPng: Boolean = true, withLinks: Boolean = false): Set[String] =
     PageArtifacts.Type.values().toSet.filter(t => withPng || t != PageArtifacts.Type.PNG)
+      .filter(t => withLinks || t != PageArtifacts.Type.LINKS)
       .map(t => s"${t.directory}/${t.fileName(id)}")
 
   private val targetBaseline = Set(s"$targetId.pdf")
@@ -140,6 +142,16 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
       FileUtils.readFileToString(PageArtifacts.Type.PDF.file(targetDir, id), StandardCharsets.UTF_8) shouldBe s"pdf $id"
       for (t <- PageArtifacts.Type.values()) t.file(uploadDir, id).exists() shouldBe false
     }
+  }
+
+  it should "take the links of a page along, and into its message" in {
+    makeTarget()
+    val pres = registerUpload(2, withLinks = true)
+    val ids = pres.getPageIds.asScala.toList
+    val msgs = deliver(pres)
+    msgs.init.map(_.core.asInstanceOf[PresentationInsertPagesPageSysMsg].body.page.linksJson) shouldBe
+      ids.map(id => s"""["https://a.example/$id"]""")
+    filesUnder(targetDir) shouldBe targetBaseline ++ ids.flatMap(id => artifacts(id, withLinks = true))
   }
 
   it should "tolerate a page without its png" in {

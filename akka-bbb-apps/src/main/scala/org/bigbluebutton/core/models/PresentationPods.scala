@@ -37,7 +37,8 @@ case class PresentationPage(
     pageToken:          String              = "",
     speakerNotes:       String              = "",
     speakerNotesJson:   String              = "",
-    slideTitle:         String              = ""
+    slideTitle:         String              = "",
+    linksJson:          String              = ""
 )
 
 object PresentationInPod {

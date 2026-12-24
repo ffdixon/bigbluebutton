@@ -218,6 +218,7 @@ object PresPresentationDAO {
               uploadCompleted = page._2.converted,
               infiniteWhiteboard = page._2.infiniteWhiteboard,
               fitToWidth = page._2.fitToWidth,
+              linksJson = scala.util.Try(page._2.linksJson.parseJson).toOption,
             )
           )
         }

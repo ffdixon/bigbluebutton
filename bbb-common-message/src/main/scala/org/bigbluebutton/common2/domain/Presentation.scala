@@ -23,7 +23,8 @@ case class PresentationPageConvertedVO(
     pageToken:        String              = "",
     speakerNotes:     String              = "",
     speakerNotesJson: String              = "",
-    slideTitle:       String              = ""
+    slideTitle:       String              = "",
+    linksJson:        String              = ""
 )
 
 case class PresentationPageVO(

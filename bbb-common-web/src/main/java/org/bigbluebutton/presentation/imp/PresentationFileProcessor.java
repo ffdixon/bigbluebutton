@@ -44,6 +44,7 @@ public class PresentationFileProcessor {
     private SvgImageCreator svgImageCreator;
     private ThumbnailCreator thumbnailCreator;
     private PngCreator pngCreator;
+    private PageLinksExtractor pageLinksExtractor;
     private SlidesGenerationProgressNotifier notifier;
     private PageCounterService counterService;
     private PresentationConversionCompletionService presentationConversionCompletionService;
@@ -274,6 +275,7 @@ public class PresentationFileProcessor {
                     pngCreator,
                     notifier
             );
+            pageToConvert.setPageLinksExtractor(pageLinksExtractor);
 
             Future<?> future = pdfSlidesGenerationService.process(pageToConvert);
 
@@ -459,6 +461,10 @@ public class PresentationFileProcessor {
 
     public void setBigPdfSize(long bigPdfSize) {
         this.bigPdfSize = bigPdfSize;
+    }
+
+    public void setPageLinksExtractor(PageLinksExtractor pageLinksExtractor) {
+        this.pageLinksExtractor = pageLinksExtractor;
     }
 
     public void setMaxBigPdfPageSize(long maxBigPdfPageSize) {

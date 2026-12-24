@@ -36,6 +36,7 @@ case class PresPageDbModel(
     uploadCompleted: Boolean,
     infiniteWhiteboard:  Boolean,
     fitToWidth:  Boolean,
+    linksJson:   Option[JsValue],
 
 )
 
@@ -63,11 +64,12 @@ class PresPageDbTableDef(tag: Tag) extends Table[PresPageDbModel](tag, None, "pr
   val uploadCompleted = column[Boolean]("uploadCompleted")
   val infiniteWhiteboard = column[Boolean]("infiniteWhiteboard")
   val fitToWidth = column[Boolean]("fitToWidth")
+  val linksJson = column[Option[JsValue]]("linksJson")
 
   def speakerNotesProjection = (speakerNotes, speakerNotesJson, slideTitle) <> (PresPageSpeakerNotesDbModel.tupled, PresPageSpeakerNotesDbModel.unapply)
 
   def * = (
-    pageId, presentationId, num, urlsJson, content, speakerNotesProjection, slideRevealed, current, xOffset, yOffset, widthRatio, heightRatio, width, height, viewBoxWidth, viewBoxHeight, maxImageWidth, maxImageHeight, uploadCompleted, infiniteWhiteboard, fitToWidth
+    pageId, presentationId, num, urlsJson, content, speakerNotesProjection, slideRevealed, current, xOffset, yOffset, widthRatio, heightRatio, width, height, viewBoxWidth, viewBoxHeight, maxImageWidth, maxImageHeight, uploadCompleted, infiniteWhiteboard, fitToWidth, linksJson
   ) <> (PresPageDbModel.tupled, PresPageDbModel.unapply)
 }
 
@@ -113,6 +115,7 @@ object PresPageDAO {
           uploadCompleted = page.converted,
           infiniteWhiteboard = page.infiniteWhiteboard,
           fitToWidth = page.fitToWidth,
+          linksJson = scala.util.Try(page.linksJson.parseJson).toOption,
         )
       )
     )
@@ -140,6 +143,7 @@ object PresPageDAO {
     uploadCompleted = page.converted,
     infiniteWhiteboard = page.infiniteWhiteboard,
     fitToWidth = page.fitToWidth,
+    linksJson = scala.util.Try(page.linksJson.parseJson).toOption,
   )
 
   /**

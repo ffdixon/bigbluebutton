@@ -311,7 +311,8 @@ object PresentationInsertPages {
     val inserted = pages.zipWithIndex.map {
       case (vo, i) =>
         PresentationPage(vo.id, insertedAt + i, vo.urls, vo.content, current = navigated && i == 0,
-          width = vo.width, height = vo.height, converted = true, pageToken = vo.pageToken)
+          width = vo.width, height = vo.height, converted = true, pageToken = vo.pageToken,
+          linksJson = Option(vo.linksJson).getOrElse(""))
     }
     val newTarget = target.copy(
       pages = (moved ++ inserted).map(p => p.id -> p).toMap,

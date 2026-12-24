@@ -230,9 +230,11 @@ class PresentationConversionCacheTest extends AnyFlatSpec with Matchers with Bef
 
       val entries = untar(s3.uploaded.get(s"$hash.v2.tar.gz"))
       new String(entries("manifest.json"), StandardCharsets.UTF_8) shouldBe s"""{"1":"${ids(0)}","2":"${ids(1)}"}"""
-      for (id <- ids; t <- PageArtifacts.Type.values()) {
+      for (id <- ids; t <- PageArtifacts.Type.values() if t != PageArtifacts.Type.LINKS) {
         entries.keySet should contain(s"${t.directory}/${t.fileName(id)}")
       }
+      // Extracted again by every upload, so that the archive cannot bring links back where the setting is off
+      entries.keySet.filter(_.startsWith("links")) shouldBe empty
     } finally {
       service.stop()
     }
