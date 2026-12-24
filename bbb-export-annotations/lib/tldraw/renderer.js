@@ -128,12 +128,10 @@ export class TldrawRenderer {
       'stroke-linejoin': 'round',
     });
 
-    for (const part of [
-      await util.toBackgroundSvg?.(shape, context),
-      await util.toSvg(shape, context),
-    ]) {
-      if (part) group.appendChild(part);
-    }
+    // Not toBackgroundSvg(), the second layer of a highlight: tldraw puts it
+    // below all shapes. The slide is one of them in a meeting, and hides it.
+    const part = await util.toSvg(shape, context);
+    if (part) group.appendChild(part);
 
     this.adaptPatterns(group, shape);
     this.adaptText(group);

@@ -106,6 +106,20 @@ describe('TldrawRenderer', options, () => {
     assert.equal(renderer.canDraw(stored), true);
   });
 
+  it('draws the one layer of a highlight that a meeting shows', async () => {
+    const svg = await draw([{
+      ...base, id: 'shape:a', type: 'highlight', opacity: 1,
+      props: {
+        color: 'yellow', size: 'm', isComplete: true, isPen: false,
+        segments: [{type: 'free', points: [
+          {x: 0, y: 0, z: 0.5}, {x: 50, y: 20, z: 0.5}, {x: 90, y: 0, z: 0.5},
+        ]}],
+      },
+    }]);
+    assert.equal(svg.match(/<path/g).length, 1);
+    assert.match(svg, /opacity="0.35"/);
+  });
+
   it('hatches without a mask', async () => {
     const svg = await draw([geo('a', {fill: 'pattern'})]);
     assert.match(svg, /url\(#hatch-shape_a\)/);
