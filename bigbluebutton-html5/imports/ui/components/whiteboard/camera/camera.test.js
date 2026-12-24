@@ -337,6 +337,42 @@ describe('CameraController', () => {
     }]]);
   });
 
+  describe('before tldraw has a size', () => {
+    beforeEach(() => {
+      controller = new CameraController({ publish, setToolbarZoom, role: ROLES.PRESENTER });
+      controller.dispatch(page('p/1'));
+      controller.toolbarZoom(100);
+      controller.attach(editor);
+      canvas = { w: 1, h: 1 };
+      editor.setCamera.mockClear();
+    });
+    const layOut = () => {
+      canvas = { w: 720, h: 405 };
+      controller.layout({ area: { w: 720, h: 600 }, isFitToWidth: false });
+    };
+
+    it('remembers the zoom chosen in the toolbar', () => {
+      setToolbarZoom.mockClear();
+      controller.toolbarZoom(125);
+      layOut();
+      controller.ready();
+      controller.toolbarZoom(150);
+      settle();
+      expect(setToolbarZoom).not.toHaveBeenCalled();
+      expect(camera.z).toBeCloseTo(0.75, 9);
+      expect(publish.mock.calls.pop()[0].w).toBeCloseTo(66.6667, 3);
+    });
+
+    it('zooms with the wheel as soon as there is one', () => {
+      controller.dispatch({ type: 'step', direction: 1 });
+      expect(editor.setCamera).not.toHaveBeenCalled();
+      layOut();
+      controller.dispatch({ type: 'step', direction: 1 });
+      settle();
+      expect(camera.z).toBeCloseTo(0.625, 9);
+    });
+  });
+
   it('publishes a change made while tldraw is mounted anew, once it is ready', () => {
     controller.dispatch({ type: 'toolbarZoom', percent: 200 });
     settle();

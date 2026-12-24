@@ -169,7 +169,8 @@ const handlers = {
     const { [state.key]: forgotten, ...remembered } = state.remembered;
     return { ...state, remembered };
   },
-  toolbarZoom: (state, { percent }) => zoomAt(state, percent / 100, middle(state)),
+  toolbarZoom: (state, { percent }) => (isKnown(state)
+    ? zoomAt(state, percent / 100, middle(state)) : withRatio(state, percent / 100)),
   step: (state, { direction, at }) => (
     zoomAt(state, state.ratio + direction * STEP, at || middle(state))
   ),
@@ -200,13 +201,15 @@ const handlers = {
 };
 
 const ALWAYS = ['page', 'role', 'layout', 'forget'];
+// The toolbar works before tldraw has a size.
+const SIZELESS = ['home', 'toolbarZoom'];
 
 /** @returns {object} the next state; the same object when the event changes nothing */
 const reduce = (state, event) => {
   const { type } = event;
   // Everything else is the user moving the camera. Viewers have the hand tool at most.
   if (!ALWAYS.includes(type)) {
-    if (!isKnown(state)) return state;
+    if (!isKnown(state) && !(state.key && SIZELESS.includes(type))) return state;
     if (!isPresenter(state) && type !== 'moved') return state;
   }
   return handlers[type](state, event);

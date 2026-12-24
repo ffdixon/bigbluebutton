@@ -101,8 +101,9 @@ class CameraController {
 
   dispatch(event) {
     if (NEEDS_CANVAS.includes(event.type)) {
-      if (!this.isReady) return;
-      this.measure();
+      if (!this.editor) return;
+      if (this.isReady) this.measure();
+      else this.ready();
     }
     const previous = this.state;
     this.state = reduce(previous, event);
