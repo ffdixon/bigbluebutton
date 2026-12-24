@@ -37,6 +37,7 @@ import {
 } from '../service';
 import { SET_SPEECH_LOCALE } from '/imports/ui/core/graphql/mutations/userMutations';
 import { SUBMIT_TEXT } from './mutations';
+import useCaptionTranslation from '../translation/useCaptionTranslation';
 import useIsAudioConnected from '/imports/ui/components/audio/audio-graphql/hooks/useIsAudioConnected';
 import { notify } from '/imports/ui/services/notification';
 
@@ -233,12 +234,28 @@ const AudioCaptionsSpeech: React.FC<AudioCaptionsSpeechProps> = ({
     transcriptUpdateRef.current = debounce(captionSubmitText, THROTTLE_TIMEOUT);
   }
   const transcriptUpdate = transcriptUpdateRef.current;
+  // A caption of its own: the caption's id is unique across languages. Not through
+  // captionSubmitText, which would diff the next transcript against the translation
+  const translateCaption = useCaptionTranslation(locale, (target, translation) => {
+    submitText({
+      variables: {
+        transcriptId: generateId(),
+        start: 0,
+        end: 0,
+        text: translation,
+        transcript: translation,
+        locale: target,
+        isFinal: true,
+      },
+    });
+  });
 
   const updateFinalTranscript = (id: string, transcript: string, locale: string) => {
     // The final result follows the last interim one within the debounce delay: a pending
     // interim update would be sent after the final one and shorten the caption again
     transcriptUpdate.cancel();
     captionSubmitText(id, transcript, locale, true);
+    translateCaption(transcript, locale);
   };
 
   // An utterance whose final result never came (the browser ended the session, or the

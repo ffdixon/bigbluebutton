@@ -4,6 +4,7 @@ import {
   getCaptionsTermsLink,
 } from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
 import { ActiveCaptionsResponse, GET_ACTIVE_CAPTIONS } from '/imports/ui/components/audio/audio-graphql/audio-captions/button/queries';
+import { withTranslationLocales } from '/imports/ui/components/audio/audio-graphql/audio-captions/translation/service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useAudioCaptionEnable from '/imports/ui/core/local-states/useAudioCaptionEnable';
@@ -49,7 +50,9 @@ const AudioCaptionsPanel = () => {
   if (!currentUser) return null;
   if (!activeCaptionsData) return null;
 
-  const availableCaptions = activeCaptionsData.caption_activeLocales.map((caption) => caption.locale);
+  const availableCaptions = withTranslationLocales(
+    activeCaptionsData.caption_activeLocales.map((caption) => caption.locale),
+  );
   const currentCaptionLocale = currentUser.captionLocale || '';
 
   return (

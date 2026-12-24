@@ -84,6 +84,15 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
         provider: 'webspeech',
         speechProcessing: 'cloud',
         showInSidebarNavigation: false,
+        translation: {
+          enabled: false,
+          languages: [
+            'en-US',
+            'es-ES',
+            'fr-FR',
+            'pt-BR',
+          ],
+        },
         microphoneAlert: {
           enabled: true,
           helpLink: '',

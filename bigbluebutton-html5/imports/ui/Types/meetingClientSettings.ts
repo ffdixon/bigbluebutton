@@ -143,11 +143,17 @@ export interface AudioCaptions {
   provider: string
   speechProcessing: 'cloud' | 'local' | 'auto'
   showInSidebarNavigation: boolean
+  translation: CaptionTranslation
   microphoneAlert: MicrophoneAlert
   language: Language
   // settings.yml ships `terms:` with no value, which reaches the client as an
   // explicit null — the defaults merge leaves it as-is, so read sites guard.
   terms: Record<string, string> | null
+}
+
+export interface CaptionTranslation {
+  enabled: boolean
+  languages: string[]
 }
 
 export interface MicrophoneAlert {

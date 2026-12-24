@@ -138,6 +138,19 @@ public:
       # If true, the transcriptions and captions settings are displayed as an
       # entry in the sidebar navigation rather than a button in the actions bar
       showInSidebarNavigation: false
+      # Translates the live captions to the languages the participants choose. Only for the
+      # webspeech provider, and only for speakers whose browser has the Translator API (Chrome 138+
+      # and Edge on desktop): their browser translates on the device, and the other participants
+      # can use any browser. The browser downloads a language model for each language.
+      translation:
+        enabled: false
+        # Offered as caption languages once somebody has transcription on. A speaker's browser
+        # translates to every one of these that somebody chose, so keep the list short.
+        languages:
+          - en-US
+          - es-ES
+          - fr-FR
+          - pt-BR
       # Alert shown when WebSpeech is enabled and the user is on floor but nothing is being
       # transcribed, suggesting a wrong microphone device or noisy environment.
       microphoneAlert:
