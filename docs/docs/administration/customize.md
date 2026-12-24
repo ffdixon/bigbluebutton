@@ -2006,9 +2006,9 @@ public:
 
 Once somebody has transcription on, these languages are listed with the ones being spoken in the menu next to the closed captions button. A speaker's browser translates only to the languages somebody chose.
 
-- The speaker needs a browser with the [Translator API](https://developer.mozilla.org/en-US/docs/Web/API/Translator): Chrome 138 or later, or a recent Edge, on desktop. The other participants can use any browser. The captions of a speaker whose browser cannot translate are shown only in the language they speak.
+- The speaker needs a browser with the [Translator API](https://developer.mozilla.org/en-US/docs/Web/API/Translator): Chrome 138 or later, or a recent Edge, on desktop. The other participants can use any browser. What a speaker's browser cannot translate is shown as it was spoken, after the name of its language, for example "[inglés] Good morning" to those who chose Spanish.
 - The translation is done on the speaker's device: the text is not sent to a translation service. Where the speech is transcribed does not change (see above).
-- The browser downloads a language model the first time a language is used, and only when the speaker clicks or presses a key in the meeting, one language each time. What is said until then is not translated.
+- The browser downloads a language model the first time a language is used, and only when the speaker clicks or presses a key in the meeting, one language each time. What is said until then is shown as it was spoken, in the same way.
 - Only finished phrases are translated, so the translation comes after the original caption.
 - When BigBlueButton is embedded in an iframe of another site, the iframe needs `translator` in its `allow` attribute.
 - When viewers cannot see the other viewers in the users list (`lockSettingsHideUserList`), the browser of a viewer who speaks translates only to the languages the moderators chose.

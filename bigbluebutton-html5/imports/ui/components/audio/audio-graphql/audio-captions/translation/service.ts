@@ -49,6 +49,19 @@ export const toTranslatorLanguage = (locale: string): string => {
   return language;
 };
 
+// What the viewers of a language get when a caption could not be translated to it: the original,
+// after the name of its language in theirs, e.g. "[inglés] Good morning"
+export const labelUntranslated = (text: string, source: string, target: string): string => {
+  const language = toTranslatorLanguage(source);
+  let name;
+  try {
+    name = new Intl.DisplayNames([target], { type: 'language' }).of(language);
+  } catch {
+    // Not a language the browser has names in
+  }
+  return `[${name ?? language}] ${text.trim()}`;
+};
+
 // Keeps a translator for each language the captions of one speaker are wanted in.
 export class CaptionTranslator {
   private source = '';
@@ -85,44 +98,49 @@ export class CaptionTranslator {
     this.targets = [];
   }
 
-  // Calls onTranslated for each target language that is ready. The others are skipped, not
-  // queued: a live caption is of no use by the time a language model is downloaded.
-  translate(text: string, source: string, onTranslated: (locale: string, translation: string) => void) {
+  // Calls onCaption for each target language, with the translation or, when there is none, the
+  // labelled original. It does not wait for a language model to be downloaded: a live caption is
+  // of no use by then.
+  translate(text: string, source: string, onCaption: (locale: string, caption: string) => void) {
     // A last caption in the language the speaker has just changed from
     if (source !== this.source || text.trim() === '') return;
 
     this.targets.forEach((target) => {
       const language = toTranslatorLanguage(target);
-      // Same language in another region, e.g. en-GB for en-US
-      if (language === toTranslatorLanguage(source)) {
-        onTranslated(target, text);
-        return;
-      }
-
       const translator = this.translators.get(language);
-      if (!translator) return;
-
       // One at a time, so that the captions keep the order in which they were spoken
       const previous = this.lastTranslation.get(target) ?? Promise.resolve();
       this.lastTranslation.set(target, previous.then(async () => {
-        try {
-          const translation = await translator.translate(text);
-          if (translation.trim() !== '') onTranslated(target, translation);
-        } catch (error) {
-          // Destroyed meanwhile: nobody wants this language anymore
-          if (this.translators.get(language) !== translator) return;
-          logger.error({
-            logCode: 'captions_translation_error',
-            extraInfo: { source, target, errorMessage: (error as Error)?.message },
-          }, 'Could not translate a caption');
-          // Chrome can give a translator that fails every time, right after it downloaded the
-          // language model: the next captions need another one
-          translator.destroy();
-          this.translators.delete(language);
-          this.createMissing();
+        // Same language in another region, e.g. en-GB for en-US
+        if (language === toTranslatorLanguage(source)) {
+          onCaption(target, text);
+          return;
         }
+        const translation = translator && await this.translateWith(translator, text, language);
+        onCaption(target, translation || labelUntranslated(text, source, target));
       }));
     });
+  }
+
+  // Resolves to an empty string when it fails
+  private async translateWith(translator: BrowserTranslator, text: string, language: string): Promise<string> {
+    try {
+      return (await translator.translate(text)).trim();
+    } catch (error) {
+      // Otherwise destroyed meanwhile, or already replaced
+      if (this.translators.get(language) === translator) {
+        logger.error({
+          logCode: 'captions_translation_error',
+          extraInfo: { source: this.source, language, errorMessage: (error as Error)?.message },
+        }, 'Could not translate a caption');
+        // Chrome can give a translator that fails every time, right after it downloaded the
+        // language model: the next captions need another one
+        translator.destroy();
+        this.translators.delete(language);
+        this.createMissing();
+      }
+      return '';
+    }
   }
 
   private wantedLanguages() {
@@ -218,6 +236,7 @@ export default {
   CaptionTranslator,
   getTranslationLocales,
   isCaptionTranslationEnabled,
+  labelUntranslated,
   toTranslatorLanguage,
   withTranslationLocales,
 };

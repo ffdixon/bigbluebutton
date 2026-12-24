@@ -265,6 +265,8 @@ test.describe('Live caption translation', { tag: '@ci' }, () => {
     await expect.poll(async () => (await translatorRecord(speaker)).attempts.length).toBe(1);
     await speaker.press('Shift');
     await expect.poll(async () => (await translatorRecord(speaker)).attempts.length).toBe(2);
+    await say(speaker, 'not yet');
+    await expect(viewer.page.locator(e.liveCaptions)).toContainText('[inglés] not yet');
     await speaker.press('Shift');
     await expect.poll(async () => (await translatorRecord(speaker)).created).toEqual(['en-es']);
     await say(speaker, 'at last');
@@ -282,10 +284,10 @@ test.describe('Live caption translation', { tag: '@ci' }, () => {
     await expect.poll(async () => (await translatorRecord(speaker)).created.length).toBe(2);
     await say(speaker, 'translated');
     await expect(viewer.page.locator(e.liveCaptions)).toContainText('[es] translated');
-    expect(await captionsIn(viewer, 'es-ES')).toEqual(['[es] translated']);
+    expect(await captionsIn(viewer, 'es-ES')).toEqual(['[inglés] lost', '[es] translated']);
   });
 
-  test('Keeps the original captions when the browser of the speaker cannot translate', async ({
+  test('Shows the labelled original when the browser of the speaker cannot translate', async ({
     browser,
     context,
     page,
@@ -293,9 +295,18 @@ test.describe('Live caption translation', { tag: '@ci' }, () => {
     const { speaker, viewer } = await start({ browser, context, page }, testInfo, { hasTranslator: false });
 
     await chooseCaptionLanguage(viewer, 'Spanish');
-    await say(speaker, 'still here');
-    await expect.poll(() => captionsIn(viewer, 'en-US')).toContain('still here');
-    expect(await captionsIn(viewer, 'es-ES')).toEqual([]);
+    // The speaker learns about the choice only a moment later
+    await expect
+      .poll(
+        async () => {
+          await say(speaker, 'still here');
+          return captionsIn(viewer, 'es-ES');
+        },
+        { message: 'should tell the Spanish viewers in which language it is' },
+      )
+      .toContain('[inglés] still here');
+    await expect(viewer.page.locator(e.liveCaptions)).toContainText('[inglés] still here');
+    expect(await captionsIn(viewer, 'en-US'), 'should not label the original captions').toContain('still here');
     await chooseCaptionLanguage(viewer, 'English (USA)');
     await say(speaker, 'back to English');
     await expect(viewer.page.locator(e.liveCaptions)).toContainText('back to English');
