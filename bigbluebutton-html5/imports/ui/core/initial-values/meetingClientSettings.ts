@@ -990,7 +990,9 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       slideSwapDecodeTimeoutMs: 250,
       wheelZoomRequiresCtrl: true,
       liveStrokes: {
-        enabled: false,
+        enabled: true,
+        userLimit: 50,
+        presenterOnly: true,
         interval: 150,
       },
       accessibility: {

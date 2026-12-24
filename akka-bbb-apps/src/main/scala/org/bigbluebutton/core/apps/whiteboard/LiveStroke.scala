@@ -5,6 +5,8 @@ package org.bigbluebutton.core.apps.whiteboard
  * viewer's whiteboard draws it, so only known keys with values of the expected kind are let
  * through. The format is described in bigbluebutton-html5, whiteboard/live-strokes/stroke.js.
  */
+import org.bigbluebutton.core.models.UserState
+
 object LiveStroke {
   val StrokeTypes: Set[String] = Set("draw", "highlight")
 
@@ -80,6 +82,20 @@ object LiveStroke {
       ) ++ shape.get("parentId").flatMap(shapeId).map("parentId" -> _) // only a frame: a page is implied
     case _ => None
   }
+
+  /**
+   * Each message goes to everyone in the meeting, so strokes are only passed on while that is a
+   * small cost: fewer than userLimit users (0: any number) and, with presenterOnly, nobody but
+   * the presenter able to draw.
+   */
+  def isAffordable(users: Seq[UserState], userLimit: Int, presenterOnly: Boolean): Boolean = {
+    val present = users.filter(user => !user.bot && !user.userLeftFlag.left)
+    (userLimit <= 0 || present.size < userLimit) &&
+      !(presenterOnly && present.exists(user => user.whiteboardWriteAccess && !user.presenter))
+  }
+
+  /** Says that a stroke is over: it is small, and takes a preview away. */
+  def isEnd(stroke: Json): Boolean = stroke.contains("state")
 
   def sanitize(stroke: Json, allowedTypes: Set[String]): Option[Json] = {
     val identity = for {

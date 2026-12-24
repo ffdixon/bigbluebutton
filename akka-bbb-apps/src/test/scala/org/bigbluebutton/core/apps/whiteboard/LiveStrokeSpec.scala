@@ -1,6 +1,7 @@
 package org.bigbluebutton.core.apps.whiteboard
 
 import org.bigbluebutton.common2.util.JsonUtil
+import org.bigbluebutton.core.models.{ UserLeftFlag, UserState }
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -68,5 +69,37 @@ class LiveStrokeSpec extends AnyFlatSpec with Matchers {
     accepted(next.updated("base", -1)) shouldBe None
     accepted(next + ("state" -> "other")) shouldBe None
     accepted(Map.empty) shouldBe None
+  }
+
+  private def user(id: Int, presenter: Boolean = false, canDraw: Boolean = false, bot: Boolean = false, left: Boolean = false) =
+    UserState(
+      intId = s"w_$id", extId = s"$id", meetingId = "m", name = s"User $id", role = "VIEWER", bot = bot, guest = false,
+      pin = false, mobile = false, authed = true, guestStatus = "ALLOW", reactionEmoji = "none", raiseHand = false,
+      away = false, locked = false, presenter = presenter, whiteboardWriteAccess = canDraw, avatar = "",
+      webcamBackground = "", color = "#fff", clientType = "HTML5", userLeftFlag = UserLeftFlag(left, 0)
+    )
+  private val presenter = user(0, presenter = true, canDraw = true)
+  private def viewers(count: Int) = (1 to count).map(user(_))
+
+  "isAffordable" should "need fewer users than the limit" in {
+    LiveStroke.isAffordable(presenter +: viewers(48), 50, presenterOnly = true) shouldBe true
+    LiveStroke.isAffordable(presenter +: viewers(49), 50, presenterOnly = true) shouldBe false
+    LiveStroke.isAffordable(presenter +: viewers(500), 0, presenterOnly = true) shouldBe true
+  }
+
+  it should "not count bots and those who left" in {
+    val others = Seq(user(98, bot = true), user(99, left = true, canDraw = true))
+    LiveStroke.isAffordable((presenter +: viewers(48)) ++ others, 50, presenterOnly = true) shouldBe true
+  }
+
+  it should "need the presenter to be the only one who can draw, if set so" in {
+    val users = Seq(presenter, user(1, canDraw = true))
+    LiveStroke.isAffordable(users, 50, presenterOnly = true) shouldBe false
+    LiveStroke.isAffordable(users, 50, presenterOnly = false) shouldBe true
+  }
+
+  "isEnd" should "tell the end of a stroke from its points" in {
+    LiveStroke.isEnd(accepted(first).get) shouldBe false
+    LiveStroke.isEnd(accepted(Map("id" -> "shape:a", "rev" -> 3, "state" -> "ended")).get) shouldBe true
   }
 }

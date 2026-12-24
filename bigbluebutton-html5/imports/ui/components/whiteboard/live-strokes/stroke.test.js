@@ -219,4 +219,29 @@ describe('sender and preview', () => {
     ]);
     expect(sent.map(({ rev }) => rev)).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it('stops during a stroke when it is no longer allowed, and starts again', async () => {
+    const sent = [];
+    const send = async (message) => { sent.push(message); return true; };
+    const sender = new LiveStrokeSender(send, 100);
+    const preview = new StrokePreview();
+    const long = (n) => shapeOf([{
+      type: 'free', points: Array.from({ length: n }, (_, x) => ({ x, y: 0, z: 0.5 })),
+    }]);
+    sender.update(long(2));
+    sender.setAllowed(false);
+    expect(sender.isDrawing(long(2).id)).toBe(false); // so it is saved as without live strokes
+    sender.update(long(5));
+    await vi.advanceTimersByTimeAsync(5000);
+    sender.finish('ended');
+    expect(sent.map(({ state }) => state)).toEqual([undefined, 'ended']);
+
+    sender.setAllowed(true);
+    sender.update(long(8));
+    expect(sent[2].base).toBe(0); // complete: nobody has the points in between
+    preview.receive(sent[0]);
+    preview.receive(sent[2]);
+    expect(preview.segments).toEqual(encodeSegments(long(8).props.segments));
+    sender.finish('ended');
+  });
 });
