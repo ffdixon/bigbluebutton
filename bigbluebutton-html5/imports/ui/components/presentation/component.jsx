@@ -250,6 +250,7 @@ class Presentation extends PureComponent {
         intl.formatMessage(intlMessages.slideContentChanged, {
           slideNumber: currentSlide.num,
         }),
+        'slide',
       );
     }
 
@@ -737,6 +738,9 @@ class Presentation extends PureComponent {
 
     const toolbarWidth = Math.min(svgWidth || presentationBounds.width, presentationBounds.width);
 
+    const showsExtraTools = (userIsPresenter || hasWBAccess)
+      && !tldrawIsMounting && presentationWidth > 0 && currentSlide;
+
     return (
       <>
         <Styled.PresentationContainer
@@ -786,7 +790,7 @@ class Presentation extends PureComponent {
                 <Styled.VisuallyHidden id="currentSlideText">
                   {slideContent}
                 </Styled.VisuallyHidden>
-                {((userIsPresenter || hasWBAccess) && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
+                {showsExtraTools && (
                 <Styled.ExtraTools {...{ isToolbarVisible }}>
                   <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
                     <Styled.Button

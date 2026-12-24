@@ -220,6 +220,10 @@ const Whiteboard = React.memo((props) => {
     pointerDiameter = 5,
   } = props;
 
+  const isAccessible = Boolean(
+    window.meetingClientSettings?.public?.whiteboard?.accessibility?.enabled,
+  );
+
   const allowInfiniteWhiteboardPanForViewers = window.meetingClientSettings?.public
     ?.whiteboard?.allowInfiniteWhiteboardPanForViewers;
 
@@ -840,14 +844,16 @@ const Whiteboard = React.memo((props) => {
       ArrowRight: { x: moveDistance, y: 0 },
     };
 
-    if (arrowKeyMap[key]) {
+    // Ctrl or Cmd with an arrow resizes: tldraw does that (keyboardNavigation).
+    const isResizing = isAccessible && (event.ctrlKey || event.metaKey);
+    if (arrowKeyMap[key] && !isResizing) {
       event.preventDefault();
       event.stopPropagation();
       tlEditorRef.current?.nudgeShapes(selectedShapes, arrowKeyMap[key], { squashing: true });
     }
   }, [
     tlEditorRef, isPresenterRef, hasWBAccessRef, previousTool, handleCut, handleCopy, handlePaste,
-    zoomChanger,
+    zoomChanger, isAccessible,
   ]);
 
   const createPage = (currentPageId) => [
@@ -1797,6 +1803,8 @@ const Whiteboard = React.memo((props) => {
         key={`tldrawv2-${presentationId}-${animations}`}
         forceMobile
         hideUi={!(hasWBAccess || isPresenter)}
+        keyboardNavigation={isAccessible && (hasWBAccess || isPresenter)}
+        announceChanges={isAccessible}
         onMount={handleTldrawMount}
         tools={customTools}
         overrides={customUiOverrides}

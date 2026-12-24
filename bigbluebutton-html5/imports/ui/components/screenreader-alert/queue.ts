@@ -3,6 +3,7 @@ import createUseLocalState from '/imports/ui/core/local-states/createUseLocalSta
 export interface ScreenReaderAlert {
   id: string;
   text: string;
+  topic?: string;
 }
 
 type ScreenReaderAlertQueue = Array<ScreenReaderAlert>;
@@ -14,15 +15,13 @@ const [
 ] = createUseLocalState<ScreenReaderAlertQueue>([]);
 
 const push = (alert: ScreenReaderAlert) => {
-  const queue = readScreenReaderAlertQueue();
-  queue.push(alert);
-  changeScreenReaderAlertQueue([...queue]);
+  const queue = readScreenReaderAlertQueue()
+    .filter(({ topic }) => !topic || topic !== alert.topic);
+  changeScreenReaderAlertQueue([...queue, alert]);
 };
 
-const shift = () => {
-  const queue = readScreenReaderAlertQueue();
-  queue.shift();
-  changeScreenReaderAlertQueue([...queue]);
+const remove = (id: string) => {
+  changeScreenReaderAlertQueue(readScreenReaderAlertQueue().filter((alert) => alert.id !== id));
 };
 
 const useOlderAlert = () => {
@@ -33,12 +32,12 @@ const useOlderAlert = () => {
 
 export {
   push,
-  shift,
+  remove,
   useOlderAlert,
 };
 
 export default {
   push,
-  shift,
+  remove,
   useOlderAlert,
 };

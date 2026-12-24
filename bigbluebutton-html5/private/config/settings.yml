@@ -1338,6 +1338,10 @@ public:
       enabled: false
       # milliseconds between two updates of a stroke
       interval: 150
+    # Keyboard control of the shapes, and screen reader messages about changes by others.
+    # Needs a @bigbluebutton/tldraw later than 2.0.0-alpha.37; no effect with an earlier one.
+    accessibility:
+      enabled: false
     lockToolbarTools: false
     annotations:
       status:

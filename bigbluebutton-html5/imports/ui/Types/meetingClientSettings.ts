@@ -832,6 +832,10 @@ export interface LiveStrokes {
   interval: number
 }
 
+export interface WhiteboardAccessibility {
+  enabled: boolean
+}
+
 export interface Whiteboard {
   annotationsQueueProcessInterval: number
   cursorInterval: number
@@ -843,6 +847,7 @@ export interface Whiteboard {
   slideSwapDecodeTimeoutMs: number
   wheelZoomRequiresCtrl: boolean
   liveStrokes: LiveStrokes
+  accessibility: WhiteboardAccessibility
   lockToolbarTools: boolean
   annotations: Annotations
   allowInfiniteWhiteboard: boolean

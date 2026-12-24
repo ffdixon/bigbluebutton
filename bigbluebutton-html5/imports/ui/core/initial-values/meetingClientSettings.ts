@@ -993,6 +993,9 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
         enabled: false,
         interval: 150,
       },
+      accessibility: {
+        enabled: false,
+      },
       lockToolbarTools: false,
       allowInfiniteWhiteboard: false,
       allowInfiniteWhiteboardInBreakouts: false,
