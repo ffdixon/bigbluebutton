@@ -191,11 +191,18 @@ describe('camera state machine', () => {
     expect(reduce(panned, page('p/1', SLIDE, { isInfinite: true, view }))).toMatchObject({ x: 300, y: 200 });
   });
 
-  it('lets viewers move nothing', async () => {
+  it('lets viewers do nothing but move the slide with the hand tool', async () => {
+    const view = {
+      x: -100, y: -50, w: 720, h: 405,
+    };
+    const viewer = run([page('p/1', SLIDE, { view }), layout({ w: 1000, h: 600 })]);
     await fc.assert(fc.property(moves, (events) => {
-      const viewer = run([page('p/1'), layout({ w: 1000, h: 600 })]);
-      expect(run(events, viewer)).toBe(viewer);
+      expect(run(events.filter(({ type }) => type !== 'moved'), viewer)).toBe(viewer);
     }));
+    const { z } = cameraOf(viewer);
+    const moved = reduce(viewer, { type: 'moved', camera: { x: -900, y: -70, z: 9 }, hasZoomed: true });
+    expect(cameraOf(moved)).toEqual({ x: -720, y: -70, z });
+    expect(reduce(moved, page('p/1', SLIDE, { view }))).toMatchObject({ x: -100, y: -50 });
   });
 });
 
@@ -227,9 +234,8 @@ describe('CameraController', () => {
     };
     publish = vi.fn();
     setToolbarZoom = vi.fn();
-    controller = new CameraController({ publish, setToolbarZoom });
+    controller = new CameraController({ publish, setToolbarZoom, role: ROLES.PRESENTER });
     controller.toolbarZoom(100);
-    controller.dispatch({ type: 'role', role: ROLES.PRESENTER });
     controller.dispatch(page('p/1'));
     controller.attach(editor);
     show({ w: 720, h: 600 });
@@ -298,6 +304,21 @@ describe('CameraController', () => {
     const event = layout(area, SLIDE, true);
     canvas = event.canvas;
     controller.dispatch(event);
+    expect(publish.mock.calls).toEqual([[{
+      w: 100, h: 50, x: 0, y: 0,
+    }]]);
+  });
+
+  it('publishes a change made while tldraw is mounted anew, once it is ready', () => {
+    controller.dispatch({ type: 'toolbarZoom', percent: 200 });
+    settle();
+    publish.mockClear();
+    controller.layout({ area: { w: 1440, h: 405 }, isFitToWidth: true });
+    controller.dispatch({ type: 'home' });
+    expect(publish).not.toHaveBeenCalled();
+    controller.attach(editor);
+    canvas = { w: 1440, h: 405 };
+    controller.ready();
     expect(publish.mock.calls).toEqual([[{
       w: 100, h: 50, x: 0, y: 0,
     }]]);

@@ -21,8 +21,8 @@ const ROLES = {
   FREE_VIEWER: 'freeViewer',
 };
 
-const initialState = (remembered = {}) => ({
-  role: ROLES.VIEWER,
+const initialState = ({ role = ROLES.VIEWER, remembered = {} } = {}) => ({
+  role,
   key: null, // of the page: presentation and page number
   slide: { w: 0, h: 0 },
   isInfinite: false,
@@ -202,10 +202,10 @@ const ALWAYS = ['page', 'role', 'layout', 'forget'];
 /** @returns {object} the next state; the same object when the event changes nothing */
 const reduce = (state, event) => {
   const { type } = event;
-  // Everything else is the user moving the camera, which takes a page and the right to do so.
+  // Everything else is the user moving the camera. Viewers have the hand tool at most.
   if (!ALWAYS.includes(type)) {
     if (!isKnown(state)) return state;
-    if (!isPresenter(state) && !(type === 'moved' && state.role === ROLES.FREE_VIEWER)) return state;
+    if (!isPresenter(state) && type !== 'moved') return state;
   }
   return handlers[type](state, event);
 };

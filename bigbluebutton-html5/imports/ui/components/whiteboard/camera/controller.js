@@ -13,6 +13,7 @@ const PUBLISHED = [
 const NEEDS_CANVAS = ['step', 'wheelPan', 'region', 'pinchStart', 'pinchMove', 'moved'];
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - ((-2 * t + 2) ** 3) / 2);
+const controllers = new WeakMap(); // editor -> controller
 const isSame = (a, b) => Boolean(a && b) && ['x', 'y', 'z'].every((key) => (
   Math.abs(a[key] - b[key]) <= 1e-9 * Math.max(1, Math.abs(a[key]))
 ));
@@ -27,23 +28,33 @@ class CameraController {
    * @param {object} options
    * @param {(view: {w, h, x, y}) => void} options.publish
    * @param {(percent: number) => void} options.setToolbarZoom
+   * @param {string} options.role
    * @param {object} [options.remembered] zoom per page, from an earlier controller
    */
-  constructor({ publish, setToolbarZoom, remembered }) {
+  constructor({
+    publish, setToolbarZoom, role, remembered,
+  }) {
     this.publish = publish;
     this.setToolbarZoom = setToolbarZoom;
-    this.state = initialState(remembered);
+    this.state = initialState({ role, remembered });
     this.editor = null;
     this.isReady = false;
     this.written = null; // the camera as last written
     this.animation = null;
     this.published = null;
+    this.isUnpublished = false; // the view changed while there was no editor to measure
     this.toolbar = { percent: null, expected: null, expectedAt: 0 };
+  }
+
+  /** The controller of an editor, for code that has only the editor. */
+  static of(editor) {
+    return controllers.get(editor);
   }
 
   /** A new editor. Its camera is not touched before ready(). */
   attach(editor) {
     this.stopAnimation();
+    controllers.set(editor, this);
     this.editor = editor;
     this.isReady = false;
     this.written = null;
@@ -52,13 +63,36 @@ class CameraController {
   /** The editor has its final size. */
   ready() {
     this.isReady = true;
+    this.measure();
     this.write();
+    if (!isPresenter(this.state) || !cameraOf(this.state)) return;
+    if (this.isUnpublished || this.state.isFitToWidth) this.publishView();
   }
 
   detach() {
     this.stopAnimation();
     this.editor = null;
     this.isReady = false;
+  }
+
+  /** The room there is, or tldraw's canvas in it, changed. */
+  layout({ area, isFitToWidth } = this.state) {
+    // tldraw is mounted anew when this changes
+    if (isFitToWidth !== this.state.isFitToWidth) this.isReady = false;
+    if (this.isReady) this.measure();
+    const { canvas } = this.state;
+    this.dispatch({
+      type: 'layout', area, canvas, isFitToWidth,
+    });
+  }
+
+  /** Gives a page that is not shown yet the camera record tldraw expects it to have. */
+  addPage(pageId) {
+    const id = `camera:${pageId}`;
+    if (this.editor.store.has(id)) return;
+    this.editor.store.put([{
+      id, typeName: 'camera', meta: {}, x: 0, y: 0, z: this.editor.getCamera().z,
+    }]);
   }
 
   dispatch(event) {
@@ -80,9 +114,11 @@ class CameraController {
     if (event.type !== 'toolbarZoom') this.showZoom();
     // At fit to width the height of the visible part depends on the window.
     const isPublished = PUBLISHED.includes(event.type)
-      || (event.type === 'layout' && state.isFitToWidth && this.isReady)
+      || (event.type === 'layout' && state.isFitToWidth)
       || (isFollowing && previous.isInfinite && !state.isInfinite);
-    if (isPublished && cameraOf(state)) this.publishView();
+    if (!isPublished) return;
+    if (this.isReady && cameraOf(state)) this.publishView();
+    else this.isUnpublished = true;
   }
 
   /** The zoom of the toolbar: an order to zoom, unless it only repeats what it was told. */
@@ -109,6 +145,7 @@ class CameraController {
   }
 
   publishView() {
+    this.isUnpublished = false;
     const view = publishedView(this.state);
     const key = [this.state.key, ...Object.values(view).map((value) => value.toFixed(4))].join();
     if (key === this.published) return;
