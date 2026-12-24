@@ -46,12 +46,14 @@ const isPresenter = ({ role }) => role === ROLES.PRESENTER;
 const fitZoom = ({
   area, canvas, isFitToWidth, slide, view, ...state
 }) => {
-  if (isPresenter(state)) return isPositive(canvas.w) ? canvas.w / slide.w : area.w / slide.w;
+  if (isPresenter(state)) return canvas.w / slide.w;
   if (!isSize(view)) return NaN;
   return isFitToWidth ? area.w / view.w : Math.min(area.w / view.w, area.h / view.h);
 };
 
-const isKnown = (state) => isSize(state.slide) && isPositive(fitZoom(state));
+const isKnown = (state) => isSize(state.slide)
+  && (!isPresenter(state) || isSize(state.canvas))
+  && isPositive(fitZoom(state));
 
 const limitRatio = ({ isInfinite }, ratio) => (
   clamp(ratio, isInfinite ? MIN_RATIO_INFINITE : 1, MAX_RATIO)

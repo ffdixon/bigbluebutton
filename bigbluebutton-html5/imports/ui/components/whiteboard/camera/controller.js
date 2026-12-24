@@ -58,6 +58,9 @@ class CameraController {
     this.editor = editor;
     this.isReady = false;
     this.written = null;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = new ResizeObserver(() => this.layout());
+    this.resizeObserver.observe(editor.getContainer());
   }
 
   /** The editor has its final size. */
@@ -71,6 +74,7 @@ class CameraController {
 
   detach() {
     this.stopAnimation();
+    this.resizeObserver?.disconnect();
     this.editor = null;
     this.isReady = false;
   }
@@ -154,8 +158,11 @@ class CameraController {
   }
 
   measure() {
+    // tldraw itself looks only once a second
+    this.editor.updateViewportScreenBounds();
     const { w, h } = this.editor.getViewportScreenBounds();
-    this.state = { ...this.state, canvas: { w, h } };
+    // 1 is what tldraw makes of 0: hidden, or not laid out yet
+    if (w > 1 && h > 1) this.state = { ...this.state, canvas: { w, h } };
   }
 
   /** A camera record is about to change, by this class or by tldraw: keeps the slide in view. */

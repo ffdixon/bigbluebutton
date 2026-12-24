@@ -208,7 +208,9 @@ describe('camera state machine', () => {
 
 describe('CameraController', () => {
   let camera;
-  let canvas;
+  let canvas; // on the page
+  let known; // what tldraw thinks it is: it looks once a second
+  let resized;
   let editor;
   let publish;
   let setToolbarZoom;
@@ -225,11 +227,19 @@ describe('CameraController', () => {
     vi.useFakeTimers();
     vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(() => callback(performance.now()), 16));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+    vi.stubGlobal('ResizeObserver', vi.fn(function ResizeObserver(callback) {
+      resized = callback;
+      this.observe = vi.fn();
+      this.disconnect = vi.fn();
+    }));
     camera = { x: 0, y: 0, z: 1 };
+    known = { w: 720, h: 1 };
     editor = {
       getCamera: () => camera,
       setCamera: vi.fn((next) => { camera = { ...controller.limit(next) }; }),
-      getViewportScreenBounds: () => canvas,
+      getContainer: () => null,
+      getViewportScreenBounds: () => known,
+      updateViewportScreenBounds: () => { known = canvas; },
       user: { getAnimationSpeed: () => 1 },
     };
     publish = vi.fn();
@@ -249,6 +259,24 @@ describe('CameraController', () => {
     controller.dispatch(page('p/2', PORTRAIT, { view: { ...whole(PORTRAIT), y: -100 } }));
     settle();
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('does not rely on the size tldraw measured last', () => {
+    known = { w: 720, h: 1 };
+    controller.dispatch({ type: 'step', direction: 1 });
+    expect(publish.mock.calls[0][0].h).toBeCloseTo(80, 6);
+    canvas = { w: 360, h: 202.5 };
+    resized();
+    expect(camera.z).toBeCloseTo(0.3125, 9);
+  });
+
+  it('keeps the view while the whiteboard is hidden', () => {
+    controller.dispatch({ type: 'toolbarZoom', percent: 200 });
+    settle();
+    const before = camera;
+    canvas = { w: 1, h: 1 };
+    resized();
+    expect(camera).toEqual(before);
   });
 
   it('publishes the end of a movement once, and not the way there', () => {
