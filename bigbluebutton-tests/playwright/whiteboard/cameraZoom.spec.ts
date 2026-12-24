@@ -4,6 +4,7 @@ import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { type ClientSettingsOverrides, type Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
+import { uploadSinglePresentation } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
 import { getTldrawCamera, getTldrawEditor, type TldrawCamera } from './util';
 
@@ -249,6 +250,24 @@ test.describe.parallel('Camera and zoom', { tag: '@ci' }, () => {
     await expectSameRegion('after resizing');
   });
 
+  test('Resizing in the middle of a wheel pan keeps the zoom', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page }, testInfo);
+    const pointer = await pointOn(users.modPage, 0.5, 0.5);
+    await page.mouse.move(pointer.x, pointer.y);
+    const zoomed = await wheel(-100, 2, 'Control');
+    await page.setViewportSize({ width: 1000, height: 620 });
+    await settledCamera(page, 'shrunk');
+    await page.setViewportSize({ width: 1366, height: 768 });
+    // the camera follows the layout about a second later: keep panning across that moment
+    const until = Date.now() + 3000;
+    while (Date.now() < until) {
+      await page.mouse.wheel(0, 4);
+      await page.waitForTimeout(60);
+    }
+    expect(percent(await settledCamera(page, 'full size'))).toBeCloseTo(percent(zoomed), 0);
+    await expectSameRegion('full size');
+  });
+
   // 1015cf802e, ace88456d4
   test('A wheel zoom is restored on returning to the slide', async ({ browser, context, page }, testInfo) => {
     await start({ browser, context, page }, testInfo);
@@ -273,6 +292,30 @@ test.describe.parallel('Camera and zoom', { tag: '@ci' }, () => {
     await expectSameRegion('back on slide 1');
   });
 
+  test('A new presentation is shown whole when the previous one was zoomed in', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    await start({ browser, context, page }, testInfo);
+    const pointer = await pointOn(users.modPage, 0.5, 0.5);
+    await page.mouse.move(pointer.x, pointer.y);
+    await wheel(-100, 4, 'Control');
+    await uploadSinglePresentation(users.modPage, e.nonDefaultRatioPresentationFileName);
+    await settledCamera(page, 'new presentation');
+    await expect
+      .poll(
+        async () => {
+          const slide = await page.locator('#whiteboard-element .tl-image').first().boundingBox();
+          const whiteboard = await page.locator(e.whiteboard).boundingBox();
+          return slide && whiteboard ? Math.abs(slide.height - whiteboard.height) : Infinity;
+        },
+        { message: 'the new slide should be shown whole', timeout: ELEMENT_WAIT_LONGER_TIME },
+      )
+      .toBeLessThan(3);
+    await expectSameRegion('new presentation');
+  });
+
   async function zoomWithKeyboard(key: '+' | '-', times: number) {
     const { page } = users.modPage;
     for (let i = 0; i < times; i += 1) {
@@ -292,6 +335,19 @@ test.describe.parallel('Camera and zoom', { tag: '@ci' }, () => {
     const after = await pageAt(page, middle);
     expect(Math.hypot(after.x - under.x, after.y - under.y) * zoomed.z).toBeLessThan(3);
     expect(percent(await zoomWithKeyboard('-', 4))).toBeCloseTo(100, 0);
+  });
+
+  test('Viewers follow every step of a keyboard zoom', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page }, testInfo);
+    await focusWhiteboard(await pointOn(users.modPage, 0.5, 0.5));
+    for (const [key, times] of [
+      ['+', 1],
+      ['+', 2],
+      ['-', 1],
+    ] as const) {
+      const camera = await zoomWithKeyboard(key, times);
+      await expectSameRegion(`${Math.round(percent(camera))}%`);
+    }
   });
 
   // 204cc48be2, 6aa1d17ac4, 6232df8a5b, a2a6e40720
