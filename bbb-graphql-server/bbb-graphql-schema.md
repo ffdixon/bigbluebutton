@@ -566,6 +566,10 @@ Permission: Restricted to Presenter
 ### Relationships:
 - `userOwner: Object` [Type User](#type-user)
 
+## Type: caption_requestedLocales
+### Fields:
+- `locale`
+
 ## Type: meeting_usersPolicies
 ### Fields:
 - `allowModsToEjectCameras`

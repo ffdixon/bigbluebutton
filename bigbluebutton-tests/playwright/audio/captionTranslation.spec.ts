@@ -35,7 +35,7 @@ const overrides = (enabled: boolean): ClientSettingsOverrides => {
 // attempts fail, and the first `brokenTranslators` translators never translate, as happens in a
 // Chrome that has just been installed.
 async function shimSpeechAndTranslator(
-  page: PlaywrightPage,
+  page: Pick<PlaywrightPage, 'addInitScript'>,
   { hasTranslator = true, failures = 0, brokenTranslators = 0 } = {},
 ): Promise<void> {
   await shimSpeechSynthesisVoices(page, LANGUAGES);
@@ -310,6 +310,51 @@ test.describe('Live caption translation', { tag: '@ci' }, () => {
     await chooseCaptionLanguage(viewer, 'English (USA)');
     await say(speaker, 'back to English');
     await expect(viewer.page.locator(e.liveCaptions)).toContainText('back to English');
+  });
+
+  test('Translates a viewer who cannot see the viewer who chose the language', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    multiUsers = new MultiUsers(browser, context);
+    await multiUsers.initModPage(page, {
+      testInfo,
+      createParameter: 'lockSettingsHideUserList=true',
+      clientSettingsOverrides: overrides(true),
+    });
+    const speakerContext = await browser.newContext({ locale: 'en-US' });
+    await shimSpeechAndTranslator(speakerContext);
+    await multiUsers.initUserPage(speakerContext, {
+      testInfo,
+      fullName: 'Speaker',
+      shouldCloseAudioModal: false,
+      clientSettingsOverrides: overrides(true),
+    });
+    const speaker = multiUsers.userPage;
+    await speaker.joinMicrophone();
+    await say(speaker, 'hello');
+    await multiUsers.initUserPage2(await browser.newContext({ locale: 'en-US' }), {
+      testInfo,
+      fullName: 'Reader',
+      clientSettingsOverrides: overrides(true),
+    });
+    const reader = multiUsers.userPage2;
+    await reader.waitAndClick(e.startClosedCaptions);
+    await chooseCaptionLanguage(reader, 'Spanish');
+
+    const users = await readRows<{ name: string }>(speaker, 'subscription { user { name } }', 'user');
+    expect(
+      users.map((user) => user.name),
+      'the reader should be hidden from the speaker',
+    ).not.toContain('Reader');
+    await expect
+      .poll(async () => (await translatorRecord(speaker)).attempts, { message: 'should want a Spanish translation' })
+      .toContain('en-es');
+    await speaker.press('Shift');
+    await expect.poll(async () => (await translatorRecord(speaker)).created).toEqual(['en-es']);
+    await say(speaker, 'from a viewer');
+    await expect(reader.page.locator(e.liveCaptions)).toContainText('[es] from a viewer');
   });
 
   test('Offers only the spoken languages when it is disabled', async ({ browser, context, page }, testInfo) => {

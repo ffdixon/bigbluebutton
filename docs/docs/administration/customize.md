@@ -2011,7 +2011,6 @@ Once somebody has transcription on, these languages are listed with the ones bei
 - The browser downloads a language model the first time a language is used, and only when the speaker clicks or presses a key in the meeting, one language each time. What is said until then is shown as it was spoken, in the same way.
 - Only finished phrases are translated, so the translation comes after the original caption.
 - When BigBlueButton is embedded in an iframe of another site, the iframe needs `translator` in its `allow` attribute.
-- When viewers cannot see the other viewers in the users list (`lockSettingsHideUserList`), the browser of a viewer who speaks translates only to the languages the moderators chose.
 - It works with the `webspeech` provider only. For gladia.io, see the options of the transcription service.
 
 #### Configuration of gladia.io

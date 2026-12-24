@@ -20,9 +20,9 @@ const useCaptionTranslation = (locale: string, submit: SubmitTranslation) => {
     { skip },
   );
   const translationLocales = getTranslationLocales();
-  const targets = skip ? [] : (data?.user ?? [])
-    .map((user) => user.captionLocale)
-    .filter((captionLocale) => translationLocales.includes(captionLocale));
+  const targets = skip ? [] : (data?.caption_requestedLocales ?? [])
+    .map((requested) => requested.locale)
+    .filter((requestedLocale) => translationLocales.includes(requestedLocale));
 
   useEffect(() => {
     translatorRef.current?.update(locale, targets);
