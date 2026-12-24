@@ -6,6 +6,8 @@ import {
 const MAX_UNANSWERED = 3;
 // Tells viewers that a pen resting on the slide is still there.
 const KEEP_ALIVE = 2000;
+// Strokes that ended recently and may not have been saved yet.
+const MAX_ENDED = 20;
 // A server without this feature answers every message with an error.
 const MAX_FAILURES = 5;
 
@@ -22,6 +24,7 @@ class LiveStrokeSender {
     this.interval = interval;
     this.rev = 0;
     this.stroke = null;
+    this.ended = [];
     this.failures = 0;
     this.isSupported = true;
   }
@@ -57,8 +60,24 @@ class LiveStrokeSender {
     const { shape, timer, sentAt } = this.stroke;
     clearInterval(timer);
     this.stroke = null;
+    if (!sentAt) return;
+    this.sendState(shape.id, state);
+    if (state === 'ended') this.ended = [...this.ended, shape.id].slice(-MAX_ENDED);
+  }
+
+  /**
+   * The shape was deleted. When that happens right after drawing it, it was never saved, and
+   * the server has no deletion to tell the others about.
+   */
+  removed(id) {
+    if (this.isDrawing(id)) this.finish('cancelled');
+    else if (this.ended.includes(id)) this.sendState(id, 'cancelled');
+    this.ended = this.ended.filter((endedId) => endedId !== id);
+  }
+
+  sendState(id, state) {
     this.rev += 1;
-    if (sentAt) this.send({ id: shape.id, rev: this.rev, state }).catch(() => {});
+    this.send({ id, rev: this.rev, state }).catch(() => {});
   }
 
   tick() {

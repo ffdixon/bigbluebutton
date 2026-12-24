@@ -1551,7 +1551,7 @@ const Whiteboard = React.memo((props) => {
           // must not be sent afterwards.
           idsToRemove.forEach((id) => {
             delete shapeBatchRef.current[id];
-            if (liveStrokes?.sender.isDrawing(id)) liveStrokes.sender.finish('cancelled');
+            liveStrokes?.sender.removed(id);
           });
           removeShapes(idsToRemove);
         }

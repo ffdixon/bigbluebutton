@@ -199,4 +199,24 @@ describe('sender and preview', () => {
       expect(preview.segments).toEqual(segments);
     });
   });
+
+  it('withdraws a stroke that is deleted before it was saved', () => {
+    const sent = [];
+    const send = async (message) => { sent.push(message); return true; };
+    const sender = new LiveStrokeSender(send, 100);
+    const segments = [{ type: 'free', points: [{ x: 1, y: 1 }] }];
+    const shape = (id) => ({ id, type: 'draw', props: { segments } });
+    sender.update(shape('shape:a'));
+    sender.finish('ended');
+    sender.removed('shape:other');
+    sender.removed('shape:a');
+    sender.removed('shape:a');
+    sender.update(shape('shape:b'));
+    sender.removed('shape:b');
+    expect(sent.map(({ id, state }) => [id, state])).toEqual([
+      ['shape:a', undefined], ['shape:a', 'ended'], ['shape:a', 'cancelled'],
+      ['shape:b', undefined], ['shape:b', 'cancelled'],
+    ]);
+    expect(sent.map(({ rev }) => rev)).toEqual([1, 2, 3, 4, 5]);
+  });
 });
