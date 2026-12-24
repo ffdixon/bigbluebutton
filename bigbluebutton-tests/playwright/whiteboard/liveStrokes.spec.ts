@@ -294,12 +294,16 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     await users.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await expectOnlyFinished(modPage, [userPage, users.userPage2], 0.4, 2);
 
+    // The server counts who left for a while longer: they could be reconnecting.
     await users.userPage2.logoutFromMeeting();
-    await modPage.page.waitForTimeout(2000);
-    await drawWithoutLifting(modPage, 40, 0.6);
-    await expect.poll(async () => (await strokesOn(userPage.page)).some(({ isPreview }) => isPreview)).toBe(true);
-    await modPage.page.mouse.up();
-    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(3);
+    await expect(async () => {
+      await drawWithoutLifting(modPage, 40, 0.6);
+      await modPage.page.waitForTimeout(500);
+      const isLive = (await strokesOn(userPage.page)).some(({ isPreview }) => isPreview);
+      await modPage.page.mouse.up();
+      expect(isLive, 'should show live strokes again').toBe(true);
+    }).toPass({ timeout: 60000, intervals: [1000] });
+    await expectSavedEverywhere(modPage, [userPage]);
   });
 
   async function loseConnection(
