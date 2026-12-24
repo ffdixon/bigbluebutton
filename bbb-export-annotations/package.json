@@ -6,6 +6,7 @@
     "start": "node master.js",
     "test": "node --test test/*.test.mjs",
     "lint:fix": "eslint --fix '**/*.js' --ignore-pattern 'node_modules/'",
+    "test": "node --test \"test/*.test.js\"",
     "lint": "eslint '**/*.js' --ignore-pattern 'node_modules/'"
   },
   "dependencies": {

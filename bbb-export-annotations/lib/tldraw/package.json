@@ -1,0 +1,11 @@
+{
+  "name": "bbb-export-annotations-tldraw",
+  "description": "Needed only for the setting process.tldrawShapes. Install with: npm ci --omit=dev",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bigbluebutton/tldraw": "2.0.0-alpha.37",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

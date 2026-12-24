@@ -23,11 +23,15 @@ import {createGeoObject} from '../shapes/geoFactory.js';
 import {Frame} from '../shapes/Frame.js';
 import {Poll} from '../shapes/Poll.js';
 import config from '../lib/utils/config.js';
+import {TldrawRenderer} from '../lib/tldraw/renderer.js';
 
 const jobId = workerData.jobId;
 const logger = new Logger('presAnn Process Worker');
 
 logger.info('Processing PDF for job ' + jobId);
+
+// Draws the shape types listed in the setting `tldrawShapes`, if any.
+let tldrawRenderer = null;
 
 const dropbox = path.join(config.shared.presAnnDropboxDir, jobId);
 const job = fs.readFileSync(path.join(dropbox, 'job'));
@@ -230,6 +234,16 @@ async function overlayPoll(svg, annotation) {
  * @return {Promise<void>}
  */
 export async function overlayAnnotation(svg, annotation) {
+  if (tldrawRenderer?.canDraw(annotation)) {
+    try {
+      svg.svg(await tldrawRenderer.draw(annotation.id));
+      return;
+    } catch (error) {
+      logger.error(`tldraw could not draw ${annotation.id} (${jobId}), ` +
+        `falling back to the other renderer: ${error.message}`);
+    }
+  }
+
   try {
     switch (annotation.type) {
       case 'draw':
@@ -281,6 +295,9 @@ export async function overlayAnnotation(svg, annotation) {
 async function overlayAnnotations(svg, slideAnnotations) {
   // Sort annotations by lowest child index
   slideAnnotations = sortByKey(slideAnnotations, 'annotationInfo', 'index');
+
+  tldrawRenderer?.setShapes(
+      slideAnnotations.map(({annotationInfo}) => annotationInfo));
 
   // Map to store frames and their children
   const frameMap = new Map();
@@ -355,6 +372,16 @@ async function processPresentationAnnotations() {
   await client.connect();
 
   client.on('error', (err) => logger.info('Redis Client Error', err));
+
+  if (config.process.tldrawShapes?.length) {
+    try {
+      tldrawRenderer = await TldrawRenderer.create(
+          {types: config.process.tldrawShapes, fonts: config.fonts});
+    } catch (error) {
+      logger.error('Exporting without tldraw, which could not be loaded. ' +
+        `Was \`npm ci\` run in lib/tldraw? ${error.message}`);
+    }
+  }
 
   // Get the annotations
   const annotations = fs.readFileSync(path.join(dropbox, 'whiteboard'));
