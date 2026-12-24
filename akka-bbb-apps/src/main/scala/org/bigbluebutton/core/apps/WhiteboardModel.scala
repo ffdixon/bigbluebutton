@@ -103,6 +103,22 @@ object WhiteboardModel {
     normalized.isEmpty || AllowedUrlPrefixes.exists(normalized.startsWith)
   }
 
+  // Merges an update into the stored annotation: maps key by key, anything else replaced.
+  def deepMerge(test: Map[String, _], that: Map[String, _]): Map[String, _] =
+    (for (k <- test.keys ++ that.keys) yield {
+      val newValue =
+        (test.get(k), that.get(k)) match {
+          case (Some(v), None) => v
+          case (None, Some(v)) => v
+          case (Some(v1), Some(v2)) =>
+            if (v1.isInstanceOf[Map[String, _]] && v2.isInstanceOf[Map[String, _]])
+              deepMerge(v1.asInstanceOf[Map[String, _]], v2.asInstanceOf[Map[String, _]])
+            else v2
+          case (_, _) => ???
+        }
+      k -> newValue
+    }).toMap
+
   // Bind the annotation author to the authenticated requester rather than
   // trusting the client-supplied annotation.userId. Without this a participant
   // could submit an annotation carrying another participant's (or a fabricated)
@@ -138,7 +154,7 @@ object WhiteboardModel {
 }
 
 class WhiteboardModel extends SystemConfiguration {
-  import WhiteboardModel.{ bindAnnotationAuthor, bindAnnotationCreator, hasSafeAnnotationUrl, isAllowedAnnotationType, logger, preserveAnnotationCreator }
+  import WhiteboardModel.{ bindAnnotationAuthor, bindAnnotationCreator, deepMerge, hasSafeAnnotationUrl, isAllowedAnnotationType, logger, preserveAnnotationCreator }
 
   private val allowedAnnotationTypes = WhiteboardModel.allowedAnnotationTypes
 
@@ -162,21 +178,6 @@ class WhiteboardModel extends SystemConfiguration {
       new HashMap[String, AnnotationVO]
     )
   }
-
-  private def deepMerge(test: Map[String, _], that: Map[String, _]): Map[String, _] =
-    (for (k <- test.keys ++ that.keys) yield {
-      val newValue =
-        (test.get(k), that.get(k)) match {
-          case (Some(v), None) => v
-          case (None, Some(v)) => v
-          case (Some(v1), Some(v2)) =>
-            if (v1.isInstanceOf[Map[String, _]] && v2.isInstanceOf[Map[String, _]])
-              deepMerge(v1.asInstanceOf[Map[String, _]], v2.asInstanceOf[Map[String, _]])
-            else v2
-          case (_, _) => ???
-        }
-      k -> newValue
-    }).toMap
 
   def addAnnotations(wbId: String, meetingId: String, userId: String, annotations: Array[AnnotationVO], isPresenter: Boolean, isModerator: Boolean): Array[AnnotationVO] = {
 
