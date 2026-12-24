@@ -1,9 +1,10 @@
-import { expect, type Page as PlaywrightPage } from '@playwright/test';
+import { type BrowserContext, expect, type Page as PlaywrightPage } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
+import { RECONNECTION_TIME, routeGraphqlSockets } from '../reconnection/util';
 import { MultiUsers } from '../user/multiusers';
 import { getTldrawEditor } from './util';
 
@@ -187,7 +188,16 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     await modPage.page.locator(e.nextSlide).dispatchEvent('click');
     await expect.poll(() => strokesOn(userPage.page), { timeout: ELEMENT_WAIT_LONGER_TIME }).toEqual([]);
     await modPage.page.mouse.up();
-    await expect.poll(() => strokesOn(userPage.page)).toEqual(await strokesOn(modPage.page));
+    // whatever the author keeps of it is on both screens or on neither
+    await expect
+      .poll(
+        async () => JSON.stringify(await strokesOn(userPage.page)) === JSON.stringify(await strokesOn(modPage.page)),
+        {
+          message: 'should show the same strokes to both',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        },
+      )
+      .toBe(true);
   });
 
   test('A stroke is dropped when its author loses access while drawing', async ({
@@ -231,5 +241,56 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     expect(await strokesOn(userPage.page)).toHaveLength(1);
     await modPage.page.mouse.up();
     expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(1);
+  });
+
+  async function loseConnection(
+    who: 'author' | 'viewer',
+    fixtures: { context: BrowserContext; page: PlaywrightPage },
+    testInfo: unknown,
+  ) {
+    const { context, page } = fixtures;
+    const authorSockets = await routeGraphqlSockets(page, []);
+    let viewerSockets = Promise.resolve(authorSockets);
+    if (who === 'viewer') {
+      context.once('page', (viewer: PlaywrightPage) => {
+        viewerSockets = routeGraphqlSockets(viewer, []);
+      });
+    }
+    await start(fixtures as never, testInfo as never);
+    const { modPage, userPage } = users;
+    const sockets = await viewerSockets;
+
+    await drawWithoutLifting(modPage, 40);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(30);
+    const before = sockets.opened();
+    expect(sockets.drop(), 'should drop the connection').toBeGreaterThan(0);
+
+    // goes on drawing for about 5 seconds without a connection, in the same stroke
+    const box = await modPage.getElementBoundingBox(e.whiteboard);
+    if (!box) throw new Error('whiteboard bounding box not available');
+    for (let i = 0; i < 100; i += 1) {
+      await modPage.page.mouse.move(box.x + box.width * (0.65 - 0.004 * i), box.y + box.height * 0.6 + (i % 9));
+      await modPage.page.waitForTimeout(50);
+    }
+    await modPage.page.mouse.up();
+    await expect.poll(() => sockets.opened(), { timeout: RECONNECTION_TIME }).toBeGreaterThan(before);
+
+    await expect
+      .poll(async () => (await strokesOn(userPage.page)).some(({ isPreview }) => isPreview), {
+        message: 'should replace the preview by the saved stroke',
+        timeout: RECONNECTION_TIME,
+      })
+      .toBe(false);
+    const strokes = await expectSavedEverywhere(modPage, [userPage]);
+    expect(strokes).toHaveLength(1);
+    expect(countPoints(strokes), 'should keep what was drawn while disconnected').toBeGreaterThan(120);
+  }
+
+  test('Connection of the author is lost during a stroke', async ({ browser, context, page }, testInfo) => {
+    await loseConnection('author', { browser, context, page } as never, testInfo);
+  });
+
+  test('Connection of the viewer is lost during a stroke', async ({ browser, context, page }, testInfo) => {
+    await loseConnection('viewer', { browser, context, page } as never, testInfo);
   });
 });
