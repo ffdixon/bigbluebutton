@@ -178,6 +178,7 @@ const Whiteboard = React.memo((props) => {
     zoomSlide,
     curPageId,
     zoomChanger,
+    showZoom,
     isMultiUserActive,
     isRTL,
     fitToWidth,
@@ -276,7 +277,7 @@ const Whiteboard = React.memo((props) => {
   // The page the camera is on. After a change of page that is the old one until the swap.
   const cameraPageRef = useRef(null);
   const cameraCallbacksRef = useRef({});
-  cameraCallbacksRef.current = { zoomSlide, zoomChanger };
+  cameraCallbacksRef.current = { zoomSlide, showZoom };
   const cameraRef = useRef(null);
   if (!cameraRef.current) {
     cameraRef.current = new CameraController({
@@ -289,7 +290,7 @@ const Whiteboard = React.memo((props) => {
         view.y,
         cameraPageRef.current,
       ),
-      setToolbarZoom: (percent) => cameraCallbacksRef.current.zoomChanger(percent),
+      setToolbarZoom: (percent) => cameraCallbacksRef.current.showZoom(percent),
     });
   }
 
@@ -1848,6 +1849,7 @@ Whiteboard.propTypes = {
   curPageId: PropTypes.string.isRequired,
   presentationHeight: PropTypes.number.isRequired,
   zoomChanger: PropTypes.func.isRequired,
+  showZoom: PropTypes.func.isRequired,
   isRTL: PropTypes.bool.isRequired,
   fitToWidth: PropTypes.bool.isRequired,
   zoomValue: PropTypes.number.isRequired,
