@@ -220,9 +220,6 @@ const WhiteboardContainer = (props) => {
 
   const presentationId = currentPresentationPage?.presentationId;
 
-  const liveStrokes = useLiveStrokes(editor, curPageId);
-  const liveStrokesRef = useRef(liveStrokes);
-
   const { data: whiteboardWritersData } = useDeduplicatedSubscription(
     CURRENT_PAGE_WRITERS_SUBSCRIPTION,
     {
@@ -321,6 +318,11 @@ const WhiteboardContainer = (props) => {
   }, [throttledPublishCursorUpdate]);
 
   const isMultiUserActive = whiteboardWriters.filter((u) => !u.presenter)?.length > 0;
+
+  const liveStrokes = useLiveStrokes(editor, curPageId, {
+    isPresenter, hasWBAccess, isMultiUserActive,
+  });
+  const liveStrokesRef = useRef(liveStrokes);
   const cursorArray = useMergedCursorData();
 
   const connectedStatus = useReactiveVar(connectionStatus.getConnectedStatusVar());

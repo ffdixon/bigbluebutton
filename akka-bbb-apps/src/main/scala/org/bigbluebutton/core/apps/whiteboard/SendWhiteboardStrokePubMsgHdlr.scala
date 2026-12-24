@@ -1,6 +1,6 @@
 package org.bigbluebutton.core.apps.whiteboard
 
-import org.bigbluebutton.ClientSettings.getConfigPropertyValueByPathAsBooleanOrElse
+import org.bigbluebutton.ClientSettings.{ getConfigPropertyValueByPathAsBooleanOrElse, getConfigPropertyValueByPathAsIntOrElse }
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.core.apps.WhiteboardModel
 import org.bigbluebutton.core.apps.presentationpod.PresentationPodsApp
@@ -26,12 +26,24 @@ trait SendWhiteboardStrokePubMsgHdlr {
       liveMeeting.clientSettings, "public.whiteboard.liveStrokes.enabled", alternativeValue = false
     )
 
+    // The client applies the same limits, but its view of the users can be late.
+    def isAffordable: Boolean = LiveStroke.isAffordable(
+      Users2x.findAll(liveMeeting.users2x),
+      getConfigPropertyValueByPathAsIntOrElse(
+        liveMeeting.clientSettings, "public.whiteboard.liveStrokes.userLimit", alternativeValue = 50
+      ),
+      getConfigPropertyValueByPathAsBooleanOrElse(
+        liveMeeting.clientSettings, "public.whiteboard.liveStrokes.presenterOnly", alternativeValue = true
+      )
+    )
+
     // Without a log line for what is refused: messages of a user who just lost access are normal.
     for {
       user <- Users2x.findWithIntId(liveMeeting.users2x, userId)
       if isEnabled && (user.whiteboardWriteAccess || user.presenter)
       if PresentationPodsApp.pageBelongsToMeeting(state, pageId)
       stroke <- LiveStroke.sanitize(msg.body.stroke, WhiteboardModel.allowedAnnotationTypes)
+      if LiveStroke.isEnd(stroke) || isAffordable
       isModerator = user.role == Roles.MODERATOR_ROLE
       if liveMeeting.wbModel.canChangeAnnotation(pageId, stroke("id").toString, userId, user.presenter, isModerator)
     } yield {

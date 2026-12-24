@@ -8,10 +8,12 @@ import { RECONNECTION_TIME, routeGraphqlSockets } from '../reconnection/util';
 import { MultiUsers } from '../user/multiusers';
 import { getTldrawEditor } from './util';
 
-// public.whiteboard.liveStrokes: others see a stroke while it is being drawn. The setting is
-// off by default; the tests for the value the server does not have are skipped.
+// public.whiteboard.liveStrokes: others see a stroke while it is being drawn, within the limits of
+// the setting. The tests for values the server does not have are skipped. To run all of them, use
+// the defaults, then enabled: false, then presenterOnly: false, then userLimit: 3.
 
-type Settings = { public: { whiteboard: { liveStrokes?: { enabled: boolean } } } };
+type LiveStrokes = { enabled: boolean; userLimit: number; presenterOnly: boolean };
+type Settings = { public: { whiteboard: { liveStrokes?: Partial<LiveStrokes> } } };
 
 type Stroke = { id: string; isPreview: boolean; segments: { type: string; points: unknown[] }[] };
 
@@ -47,17 +49,20 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
   async function start(
     { browser, context, page }: { browser: never; context: never; page: PlaywrightPage },
     testInfo: never,
-    enabled = true,
+    needed: Partial<LiveStrokes> = { enabled: true },
   ) {
     users = new MultiUsers(browser, context);
     // akka-apps applies the setting too, so patching it in the browser is not enough
     await users.initModPage(page, { testInfo });
-    const isEnabled = await page.evaluate(
+    const settings = await page.evaluate(
       () =>
-        (window as unknown as { meetingClientSettings: Settings }).meetingClientSettings.public.whiteboard.liveStrokes
-          ?.enabled ?? false,
+        (window as unknown as { meetingClientSettings: Settings }).meetingClientSettings.public.whiteboard.liveStrokes,
     );
-    test.skip(isEnabled !== enabled, `needs a server with public.whiteboard.liveStrokes.enabled: ${enabled}`);
+    const actual: LiveStrokes = { enabled: false, userLimit: 50, presenterOnly: true, ...settings };
+    test.skip(
+      Object.entries({ enabled: true, ...needed }).some(([key, value]) => actual[key as keyof LiveStrokes] !== value),
+      `needs a server with public.whiteboard.liveStrokes ${JSON.stringify(needed)}`,
+    );
     await users.initUserPage(context, { testInfo });
     await users.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await users.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
@@ -119,7 +124,7 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     context,
     page,
   }, testInfo) => {
-    await start({ browser, context, page } as never, testInfo as never, false);
+    await start({ browser, context, page } as never, testInfo as never, { enabled: false });
     await drawWithoutLifting(users.modPage);
     await users.modPage.page.waitForTimeout(1500);
     expect(await strokesOn(users.userPage.page)).toHaveLength(0);
@@ -202,7 +207,7 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     context,
     page,
   }, testInfo) => {
-    await start({ browser, context, page } as never, testInfo as never);
+    await start({ browser, context, page } as never, testInfo as never, { presenterOnly: false });
     const { modPage, userPage } = users;
     await modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
@@ -222,7 +227,7 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
   });
 
   test('Others cannot select or erase a stroke being drawn', async ({ browser, context, page }, testInfo) => {
-    await start({ browser, context, page } as never, testInfo as never);
+    await start({ browser, context, page } as never, testInfo as never, { presenterOnly: false });
     const { modPage, userPage } = users;
     await modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
@@ -238,6 +243,63 @@ test.describe.parallel('Live strokes', { tag: '@ci' }, () => {
     expect(await strokesOn(userPage.page)).toHaveLength(1);
     await modPage.page.mouse.up();
     expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(1);
+  });
+
+  // The stroke in progress when the limit is reached stays on the screens, and is saved as usual.
+  async function expectOnlyFinished(author: Page, others: Page[], row: number, count: number) {
+    await drawWithoutLifting(author, 40, row);
+    await author.page.waitForTimeout(1500);
+    for (const other of others) expect(await strokesOn(other.page)).toHaveLength(count - 1);
+    await author.page.mouse.up();
+    expect(await expectSavedEverywhere(author, others)).toHaveLength(count);
+  }
+
+  test('Strokes are live only while nobody but the presenter can draw', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never, { presenterOnly: true });
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage, 40, 0.2);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(30);
+    // without lifting the pen
+    await modPage.page.locator(e.multiUsersWhiteboardOn).dispatchEvent('click');
+    await userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
+    expect(await strokesOn(userPage.page), 'should keep the stroke in progress').toHaveLength(1);
+    await modPage.page.mouse.up();
+    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(1);
+
+    await expectOnlyFinished(modPage, [userPage], 0.4, 2);
+    await userPage.waitAndClick(e.wbPencilShape);
+    await expectOnlyFinished(userPage, [modPage], 0.55, 3);
+
+    await modPage.waitAndClick(e.multiUsersWhiteboardOff);
+    await modPage.waitAndClick(e.wbPencilShape);
+    await drawWithoutLifting(modPage, 40, 0.7);
+    await expect.poll(async () => (await strokesOn(userPage.page)).some(({ isPreview }) => isPreview)).toBe(true);
+    await modPage.page.mouse.up();
+    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(4);
+  });
+
+  test('Strokes are live only below the user limit', async ({ browser, context, page }, testInfo) => {
+    await start({ browser, context, page } as never, testInfo as never, { userLimit: 3 });
+    const { modPage, userPage } = users;
+    await drawWithoutLifting(modPage, 40, 0.2);
+    await expect.poll(() => pointsOn(userPage)).toBeGreaterThan(30);
+    await modPage.page.mouse.up();
+    await expectSavedEverywhere(modPage, [userPage]);
+
+    await users.initUserPage2(context);
+    await users.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await expectOnlyFinished(modPage, [userPage, users.userPage2], 0.4, 2);
+
+    await users.userPage2.logoutFromMeeting();
+    await modPage.page.waitForTimeout(2000);
+    await drawWithoutLifting(modPage, 40, 0.6);
+    await expect.poll(async () => (await strokesOn(userPage.page)).some(({ isPreview }) => isPreview)).toBe(true);
+    await modPage.page.mouse.up();
+    expect(await expectSavedEverywhere(modPage, [userPage])).toHaveLength(3);
   });
 
   async function loseConnection(

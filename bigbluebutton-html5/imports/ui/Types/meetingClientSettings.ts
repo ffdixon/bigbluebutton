@@ -840,6 +840,8 @@ export interface Label {
 
 export interface LiveStrokes {
   enabled: boolean
+  userLimit: number
+  presenterOnly: boolean
   interval: number
 }
 

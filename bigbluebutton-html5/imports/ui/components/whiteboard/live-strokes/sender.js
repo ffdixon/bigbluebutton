@@ -27,6 +27,16 @@ class LiveStrokeSender {
     this.ended = [];
     this.failures = 0;
     this.isSupported = true;
+    this.isAllowed = true;
+  }
+
+  /**
+   * Whether strokes may be sent at the moment. When that ends during a stroke, the others keep
+   * what they have of it until the finished one is saved.
+   */
+  setAllowed(isAllowed) {
+    this.isAllowed = isAllowed;
+    if (!isAllowed) this.finish('ended');
   }
 
   isDrawing(id) {
@@ -35,7 +45,7 @@ class LiveStrokeSender {
 
   /** The shape being drawn changed. */
   update(shape) {
-    if (!this.isSupported) return;
+    if (!this.isSupported || !this.isAllowed) return;
     if (this.isDrawing(shape.id)) {
       this.stroke.shape = shape;
       return;
