@@ -39,6 +39,21 @@ describe('TextMeasure', () => {
     assert.deepEqual(words('👍👍', 0.1), ['👍', '👍']);
   });
 
+  it('wraps a very long word without measuring every length of it', () => {
+    const word = 'abcdefghij'.repeat(200);
+    const width = measure.width.bind(measure);
+    let count = 0;
+    measure.width = (...args) => {
+      count += 1;
+      return width(...args);
+    };
+    const lines = words(word, 25);
+    delete measure.width;
+    assert.equal(lines.length, 80);
+    assert.equal(lines.join(''), word);
+    assert.ok(count < 80 * 20, `${count} measurements`);
+  });
+
   it('knows both names tldraw has for a font', () => {
     const variable = {...style, fontFamily: 'var(--tl-font-mono)'};
     assert.equal(measure.width('abc', variable), measure.width('abc', style));
