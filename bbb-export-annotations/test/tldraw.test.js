@@ -100,6 +100,12 @@ describe('TldrawRenderer', options, () => {
     }
   });
 
+  it('accepts a record as the server stores it', () => {
+    const stored = {...geo('a'), isModerator: true, children: []};
+    assert.deepEqual(renderer.setShapes([stored]), []);
+    assert.equal(renderer.canDraw(stored), true);
+  });
+
   it('hatches without a mask', async () => {
     const svg = await draw([geo('a', {fill: 'pattern'})]);
     assert.match(svg, /url\(#hatch-shape_a\)/);
@@ -127,7 +133,8 @@ describe('TldrawRenderer', options, () => {
     });
     const target = geo('a', {}, {x: 400, y: 300});
     const bound = await draw([target, arrow({
-      type: 'binding', boundShapeId: target.id, isExact: false, isPrecise: false,
+      type: 'binding', boundShapeId: target.id,
+      isExact: false, isPrecise: false,
       normalizedAnchor: {x: 0.5, y: 0.5},
     })], 'shape:arrow');
     const [, x] = /L\s*([\d.]+)/.exec(bound);
@@ -142,7 +149,9 @@ describe('TldrawRenderer', options, () => {
       geo('invalid', {w: 'wide'}),
       {...base, id: 'shape:poll', type: 'poll', props: {}},
     ];
-    renderer.setShapes(shapes);
+    const refusals = renderer.setShapes(shapes);
+    assert.equal(refusals.length, 2);
+    assert.match(refusals[0], /shape:invalid.*Expected number/);
     assert.deepEqual(shapes.map((shape) => renderer.canDraw(shape)),
         [true, false, false, false, false]);
   });

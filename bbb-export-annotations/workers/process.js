@@ -297,7 +297,9 @@ async function overlayAnnotations(svg, slideAnnotations) {
   slideAnnotations = sortByKey(slideAnnotations, 'annotationInfo', 'index');
 
   tldrawRenderer?.setShapes(
-      slideAnnotations.map(({annotationInfo}) => annotationInfo));
+      slideAnnotations.map(({annotationInfo}) => annotationInfo))
+      .forEach((reason) => logger.error(
+          `Not drawn with tldraw (${jobId}): ${reason}`));
 
   // Map to store frames and their children
   const frameMap = new Map();

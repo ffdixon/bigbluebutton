@@ -16,6 +16,13 @@ const PLAIN_TEXT = new RegExp('^[' + [
   'Latin', 'Greek', 'Cyrillic', 'Common', 'Inherited',
 ].map((script) => `\\p{Script=${script}}`).join('') + ']*$', 'u');
 
+// The server adds others to a record, such as isModerator, and process.js adds
+// children. tldraw refuses a record with a field it does not know.
+const RECORD_FIELDS = [
+  'id', 'typeName', 'type', 'x', 'y', 'rotation', 'index', 'parentId',
+  'isLocked', 'opacity', 'props', 'meta',
+];
+
 /** The types that tldraw can draw. It has no SVG of a poll. */
 export const SUPPORTED_TYPES = Object.freeze(
     ['draw', 'geo', 'highlight', 'line', 'arrow', 'text', 'note']);
@@ -69,25 +76,29 @@ export class TldrawRenderer {
    * Takes the shapes of a slide. All are needed: an arrow ends at the outline
    * of the shape it points to.
    * @param {Object[]} shapes - tldraw records.
+   * @return {string[]} Why tldraw refused some of them: canDraw() is false
+   * for these, and the other renderer draws them.
    */
   setShapes(shapes) {
     const {store} = this.editor;
     const page = this.editor.getCurrentPageId();
     const ids = new Set(shapes.map(({id}) => id));
+    const refusals = [];
     store.mergeRemoteChanges(() => {
       store.remove([...this.editor.getCurrentPageShapeIds()]);
       for (const shape of shapes) {
         const parentId = ids.has(shape.parentId) ? shape.parentId : page;
-        const record = {...shape, parentId};
-        delete record.children; // added by process.js
+        const record = Object.fromEntries(RECORD_FIELDS
+            .filter((field) => field in shape)
+            .map((field) => [field, shape[field]]));
         try {
-          store.put([record]);
-        } catch {
-          // Not valid for tldraw: canDraw() is false, and the other
-          // renderer draws it.
+          store.put([{...record, parentId}]);
+        } catch (error) {
+          refusals.push(error.message);
         }
       }
     });
+    return refusals;
   }
 
   /**
