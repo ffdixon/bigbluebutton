@@ -41,6 +41,7 @@ class CameraController {
     this.isReady = false;
     this.written = null; // the camera as last written
     this.animation = null;
+    this.mayGlide = false;
     this.published = null;
     this.isUnpublished = false; // the view changed while there was no editor to measure
     this.toolbar = { percent: null, expected: null, expectedAt: 0 };
@@ -61,6 +62,12 @@ class CameraController {
     this.resizeObserver?.disconnect();
     this.resizeObserver = new ResizeObserver(() => this.layout());
     this.resizeObserver.observe(editor.getContainer());
+  }
+
+  /** A pointer went down: ends what tldraw animates, and says whether it may do so from here on. */
+  letGlide(mayGlide) {
+    this.mayGlide = mayGlide;
+    this.editor?.stopCameraAnimation();
   }
 
   /** The editor has its final size. */
@@ -186,8 +193,8 @@ class CameraController {
   write(camera = cameraOf(this.state)) {
     if (!this.isReady || !camera) return;
     if (!this.animation?.isWriting) this.stopAnimation();
-    // Setting the same camera again would still end an animation of tldraw's own.
-    if (!isSame(camera, this.editor.getCamera())) this.editor.setCamera(camera);
+    // Setting the same camera again still ends an animation of tldraw's own.
+    if (!this.mayGlide || !isSame(camera, this.editor.getCamera())) this.editor.setCamera(camera);
     this.written = this.editor.getCamera();
   }
 

@@ -254,15 +254,21 @@ describe('CameraController', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it('lets tldraw finish a move of its own', () => {
+  it('lets tldraw finish a move of its own only when told to', () => {
+    editor.stopCameraAnimation = vi.fn();
     controller.dispatch(page('p/1', SLIDE, { isInfinite: true }));
     settle();
     editor.setCamera.mockClear();
     publish.mockClear();
+    controller.letGlide(true);
     camera = { ...camera, x: 50 };
     controller.cameraChanged();
     expect(editor.setCamera).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledTimes(1);
+    controller.letGlide(false);
+    camera = { ...camera, x: 60 };
+    controller.cameraChanged();
+    expect(editor.setCamera).toHaveBeenCalledTimes(1);
   });
 
   it('publishes nothing when it restores a page', () => {

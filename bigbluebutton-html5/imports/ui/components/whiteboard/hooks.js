@@ -252,6 +252,7 @@ const useMouseEvents = ({
   // tldraw (use-gesture) starts its own pinch on the second pointerdown it sees, so no
   // second touch pointer may reach it: the presenter's pinch is handled in handleTouchMove.
   const handlePointerDown = (event) => {
+    cameraRef.current.letGlide(Boolean(event.target.closest?.('#whiteboard-minimap')));
     if (!isSecondaryTouchPointer(event)) return;
     event.stopPropagation();
     const editor = tlEditorRef.current;
