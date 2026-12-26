@@ -29,6 +29,7 @@ import KEYS from '/imports/utils/keys';
 import CameraController from './camera/controller';
 import { ROLES } from './camera/machine';
 import logger from '/imports/startup/client/logger';
+import Minimap from './minimap/component';
 import Styled from './styles';
 import {
   mapLanguage,
@@ -46,6 +47,9 @@ import selectInitialTool from './initial-tool';
 import SessionStorage from '/imports/ui/services/storage/session';
 
 setupColorThemePaletteOverrides();
+
+// Below this height tldraw's toolbar takes the room of the minimap.
+const MINIMAP_MIN_HEIGHT = 405;
 
 // Fallback upper bound (ms) for waiting on the new slide's background image to decode
 // before swapping the visible page, used when meetingClientSettings does not provide
@@ -1808,7 +1812,10 @@ const Whiteboard = React.memo((props) => {
         onMount={handleTldrawMount}
         tools={customTools}
         overrides={customUiOverrides}
-      />
+      >
+        {isPresenter && isInfiniteWhiteboard && isToolbarVisible && !isPhone
+          && presentationHeight > MINIMAP_MIN_HEIGHT && <Minimap intl={intl} />}
+      </Tldraw>
       {!isPresenter && !hasWBAccess && (
         <div
           aria-hidden="true"

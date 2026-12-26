@@ -254,6 +254,17 @@ describe('CameraController', () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+  it('lets tldraw finish a move of its own', () => {
+    controller.dispatch(page('p/1', SLIDE, { isInfinite: true }));
+    settle();
+    editor.setCamera.mockClear();
+    publish.mockClear();
+    camera = { ...camera, x: 50 };
+    controller.cameraChanged();
+    expect(editor.setCamera).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
   it('publishes nothing when it restores a page', () => {
     expect(camera).toEqual({ x: 0, y: 0, z: 0.5 });
     controller.dispatch(page('p/2', PORTRAIT, { view: { ...whole(PORTRAIT), y: -100 } }));

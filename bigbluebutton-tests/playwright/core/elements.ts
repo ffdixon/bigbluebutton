@@ -1061,6 +1061,9 @@ export const elements = {
   wbDrawnArrow: 'div[data-shape-type="arrow"]',
   wbAutoHideToggleBtn: 'input[data-test="whiteboardToolbarAutoHideToggleBtn"]',
   turnInfiniteWhiteboardOn: 'button[data-test="turnInfiniteWhiteboardOn"]',
+  turnInfiniteWhiteboardOff: 'button[data-test="turnInfiniteWhiteboardOff"]',
+  whiteboardMinimap: 'div[data-test="whiteboardMinimap"]',
+  toggleWhiteboardMinimap: 'button[data-test="toggleWhiteboardMinimap"]',
 
   // About modal
   aboutTabButton: 'li[data-test="aboutTabButton"]',

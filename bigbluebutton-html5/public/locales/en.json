@@ -1701,6 +1701,8 @@
     "app.whiteboard.toolbar.palmRejectionOn": "Turn palm rejection on",
     "app.whiteboard.toolbar.palmRejectionOff": "Turn palm rejection off",
     "app.whiteboard.toolbar.fontSize": "Font size list",
+    "app.whiteboard.minimap.show": "Show the overview of the whiteboard",
+    "app.whiteboard.minimap.hide": "Hide the overview of the whiteboard",
     "app.whiteboard.toolbarAriaLabel": "Presentation tools",
     "app.feedback.title": "You have logged out of the conference",
     "app.feedback.subtitle": "We'd love to hear about your experience with BigBlueButton (optional)",

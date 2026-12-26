@@ -186,7 +186,8 @@ class CameraController {
   write(camera = cameraOf(this.state)) {
     if (!this.isReady || !camera) return;
     if (!this.animation?.isWriting) this.stopAnimation();
-    this.editor.setCamera(camera);
+    // Setting the same camera again would still end an animation of tldraw's own.
+    if (!isSame(camera, this.editor.getCamera())) this.editor.setCamera(camera);
     this.written = this.editor.getCamera();
   }
 
